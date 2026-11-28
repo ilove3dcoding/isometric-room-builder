@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output (built by GitHub Actions on deploy)
+dist/
+
+# Local archive of unused / legacy assets — never commit
+_archive/
+
+# Source art (Blender, HDR, raw bakes) — keep outside the repo
+*.blend
+*.blend1
+*.hdr
+*.tif
+*.psd
+
+# Logs & caches
+*.log
+npm-debug.log*
+.vite/
+*.tsbuildinfo
+
+# Env
+.env
+.env.*
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
