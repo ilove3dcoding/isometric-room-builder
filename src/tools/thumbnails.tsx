@@ -1,0 +1,155 @@
+/**
+ * Dev-only thumbnail stage: renders one catalog model (?id=<defId>) with the same baked
+ * material and pivot normalization as the builder, on a transparent background.
+ * Driven by scripts/render-thumbnails.mjs — open /thumbnails.html?id=sofa to preview.
+ */
+import * as THREE from "three";
+import { FC, Suspense, useEffect, useLayoutEffect, useMemo } from "react";
+import ReactDOM from "react-dom/client";
+import { Canvas, useThree } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
+import { catalog, FurnitureDef, getFurnitureDef, slotDefaultColor, slotOfMesh } from "../catalog/catalog";
+import { createBakedMaterial, DEFAULT_BRIGHTNESS } from "../scene/materials/bakedMaterial";
+import { getModelLayout, meshesBox, boxInPivotSpace } from "../scene/models/layout";
+import { useBakedTexture } from "../scene/useBakedTexture";
+import WindowGlass from "../scene/decor/WindowGlass";
+import ArtworkCanvas from "../scene/decor/ArtworkCanvas";
+import { fitArtwork } from "../scene/decor/artworkFrame";
+import { FURNITURE_TEXTURE } from "../scene/constants";
+
+declare global {
+  interface Window {
+    __thumbnailIds?: string[];
+    __thumbnailReady?: boolean;
+    __thumbnailError?: string;
+  }
+}
+
+/** Same viewing direction as the builder camera (position [10, 5, 10]) */
+const VIEW_DIRECTION = new THREE.Vector3(10, 5, 10).normalize();
+const MARGIN = 1.12;
+
+const isMesh = (object: THREE.Object3D): object is THREE.Mesh =>
+  (object as THREE.Mesh).isMesh === true;
+
+const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
+  const gltf = useGLTF(def.model);
+  const texture = useBakedTexture(FURNITURE_TEXTURE);
+  const camera = useThree((state) => state.camera) as THREE.OrthographicCamera;
+  const size = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
+
+  const meshes = useMemo(() => gltf.scene.children.filter(isMesh), [gltf]);
+  const glassFrame = meshes.find((m) => m.name === def.glassFrame);
+  const artworkFrame = meshes.find((m) => m.name === def.artworkFrame);
+  // Gallery thumbnails show an empty canvas (artworks are downloaded separately)
+  const artworkFit = useMemo(
+    () => (artworkFrame ? fitArtwork(artworkFrame, null) : null),
+    [artworkFrame]
+  );
+  const layout = useMemo(
+    () => getModelLayout(gltf.scene, meshes, def.placement),
+    [gltf, meshes, def.placement]
+  );
+
+  const materials = useMemo(
+    () =>
+      meshes.map((mesh) => {
+        const material = createBakedMaterial(texture);
+        material.uniforms.uColor.value.set(slotDefaultColor(def, slotOfMesh(def, mesh.name)));
+        material.uniforms.uBrightness.value = DEFAULT_BRIGHTNESS;
+        return material;
+      }),
+    [meshes, texture, def]
+  );
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
+
+  // Frame the model: fit its projected bounding box into the square viewport
+  useLayoutEffect(() => {
+    // Stop R3F from resetting the frustum on resize
+    Object.assign(camera, { manual: true });
+    const box = boxInPivotSpace(meshesBox(meshes), layout.inner);
+    const center = box.getCenter(new THREE.Vector3());
+    camera.position.copy(center).addScaledVector(VIEW_DIRECTION, 10);
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+
+    const view = camera.matrixWorldInverse;
+    const projected = new THREE.Box3();
+    for (let i = 0; i < 8; i++) {
+      projected.expandByPoint(
+        new THREE.Vector3(
+          i & 1 ? box.max.x : box.min.x,
+          i & 2 ? box.max.y : box.min.y,
+          i & 4 ? box.max.z : box.min.z
+        ).applyMatrix4(view)
+      );
+    }
+    const half =
+      (Math.max(projected.max.x - projected.min.x, projected.max.y - projected.min.y) / 2) *
+      MARGIN;
+    const aspect = size.width / size.height;
+    const cx = (projected.max.x + projected.min.x) / 2;
+    const cy = (projected.max.y + projected.min.y) / 2;
+    camera.left = cx - half * aspect;
+    camera.right = cx + half * aspect;
+    camera.top = cy + half;
+    camera.bottom = cy - half;
+    camera.near = 0.01;
+    camera.far = 100;
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, meshes, layout, size, invalidate]);
+
+  // Signal the capture script after the framed scene has been drawn twice
+  useEffect(() => {
+    let frames = 0;
+    let raf = 0;
+    const tick = () => {
+      if (++frames >= 3) window.__thumbnailReady = true;
+      else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <group position={layout.inner.position} rotation-y={layout.inner.rotationY}>
+      {meshes.map((mesh, index) => (
+        <mesh
+          key={mesh.uuid}
+          geometry={mesh.geometry}
+          material={materials[index]}
+          position={mesh.position}
+          quaternion={mesh.quaternion}
+          scale={mesh.scale}
+        />
+      ))}
+      {glassFrame && <WindowGlass frame={glassFrame} slot="" />}
+      {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={null} slot="" />}
+    </group>
+  );
+};
+
+const params = new URLSearchParams(window.location.search);
+const def = getFurnitureDef(params.get("id") ?? "");
+window.__thumbnailIds = catalog.filter((d) => !d.hidden).map((d) => d.id);
+
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+if (def) {
+  root.render(
+    <Canvas
+      flat
+      orthographic
+      gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true }}
+      onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
+    >
+      <Suspense fallback={null}>
+        <Model def={def} />
+      </Suspense>
+    </Canvas>
+  );
+} else if (params.has("id")) {
+  window.__thumbnailError = `Unknown id: ${params.get("id")}`;
+}
