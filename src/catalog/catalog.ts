@@ -1,9 +1,18 @@
 export type FurnitureCategory = "furniture" | "decor";
 
+/**
+ * floor   — stands on the floor, collides with other floor items
+ * flat    — lies on the floor (rug), other items can stand on it
+ * wall    — hangs on a wall, slides along it, no rotation
+ * surface — sits on furniture (table top); no collisions yet
+ */
+export type Placement = "floor" | "flat" | "wall" | "surface";
+
 export interface FurnitureDef {
   id: string;
   label: string;
   category: FurnitureCategory;
+  placement: Placement;
   /** Path to the .glb relative to the public dir */
   model: string;
   /** Path to the gallery thumbnail relative to the public dir */
@@ -29,6 +38,7 @@ export const catalog: FurnitureDef[] = [
     id: "armchair",
     label: "Armchair",
     category: "furniture",
+    placement: "floor",
     model: model("armchair"),
     thumbnail: "furniture/gallery/armchair.jpg",
     colors: { armchair_legs: DEFAULT_LEGS_COLOR },
@@ -38,6 +48,7 @@ export const catalog: FurnitureDef[] = [
     id: "bed",
     label: "Bed",
     category: "furniture",
+    placement: "floor",
     model: model("bed"),
     colors: {
       sheet: "#ffffff",
@@ -52,6 +63,7 @@ export const catalog: FurnitureDef[] = [
     id: "book",
     label: "Book",
     category: "decor",
+    placement: "surface",
     model: model("book"),
     colors: { paper: "#fff" },
   },
@@ -59,6 +71,7 @@ export const catalog: FurnitureDef[] = [
     id: "chair",
     label: "Chair",
     category: "furniture",
+    placement: "floor",
     model: model("chair"),
     colors: { chair_cushion: "#8b4513", chair_legs: DEFAULT_LEGS_COLOR },
   },
@@ -66,6 +79,7 @@ export const catalog: FurnitureDef[] = [
     id: "clock",
     label: "Clock",
     category: "decor",
+    placement: "wall",
     model: model("clock"),
     colors: { Circle: "#fff", clockface: "#fff" },
   },
@@ -73,12 +87,14 @@ export const catalog: FurnitureDef[] = [
     id: "coffee_table",
     label: "Coffee table",
     category: "furniture",
+    placement: "floor",
     model: model("coffee_table"),
   },
   {
     id: "commode",
     label: "Commode",
     category: "furniture",
+    placement: "floor",
     model: model("commode"),
     colors: {
       commode_legs: DEFAULT_LEGS_COLOR,
@@ -92,6 +108,7 @@ export const catalog: FurnitureDef[] = [
     id: "lamp",
     label: "Lamp",
     category: "furniture",
+    placement: "floor",
     model: model("lamp"),
     colors: { lamp_light: "#fff" },
   },
@@ -100,6 +117,7 @@ export const catalog: FurnitureDef[] = [
     id: "orchid",
     label: "Orchid",
     category: "decor",
+    placement: "surface",
     model: model("orchid"),
     colors: {
       soil001: "#402a23",
@@ -115,22 +133,23 @@ export const catalog: FurnitureDef[] = [
     },
     hidden: true,
   },
-  { id: "painting", label: "Painting", category: "decor", model: model("painting") },
-  { id: "photo_frame", label: "Photo frame", category: "decor", model: model("photo_frame") },
-  { id: "plant2", label: "Plant", category: "decor", model: model("plant2") },
-  { id: "rug", label: "Rug", category: "decor", model: model("rug") },
+  { id: "painting", label: "Painting", category: "decor", placement: "wall", model: model("painting") },
+  { id: "photo_frame", label: "Photo frame", category: "decor", placement: "surface", model: model("photo_frame") },
+  { id: "plant2", label: "Plant", category: "decor", placement: "surface", model: model("plant2") },
+  { id: "rug", label: "Rug", category: "decor", placement: "flat", model: model("rug") },
   {
     id: "sofa",
     label: "Sofa",
     category: "furniture",
+    placement: "floor",
     model: model("sofa"),
     colors: { sofa_legs: DEFAULT_LEGS_COLOR },
     shadowMesh: "sofa_base",
   },
-  { id: "table_1", label: "Table 1", category: "furniture", model: model("table_1") },
-  { id: "table_2", label: "Table 2", category: "furniture", model: model("table_2") },
-  { id: "window", label: "Window", category: "decor", model: model("window") },
-  { id: "zzplant", label: "ZZ plant", category: "decor", model: model("zzplant") },
+  { id: "table_1", label: "Table 1", category: "furniture", placement: "floor", model: model("table_1") },
+  { id: "table_2", label: "Table 2", category: "furniture", placement: "floor", model: model("table_2") },
+  { id: "window", label: "Window", category: "decor", placement: "wall", model: model("window") },
+  { id: "zzplant", label: "ZZ plant", category: "decor", placement: "surface", model: model("zzplant") },
 ];
 
 const catalogById: Record<string, FurnitureDef> = Object.fromEntries(

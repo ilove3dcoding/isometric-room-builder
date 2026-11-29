@@ -17,6 +17,7 @@ import {
   setGizmoMode,
 } from "../../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "../../scene/materials/bakedMaterial";
+import { canRotate, isValidTransform } from "../../scene/placement/rules";
 import ColorPalette from "../ColorPalette";
 import BrightnessRange from "../BrightnessRange";
 import "./index.scss";
@@ -64,15 +65,16 @@ const Inspector: FC = () => {
     else dispatch(setPartAppearance({ uid, part, ...appearance }));
   };
 
+  const rotatable = def ? canRotate(def.placement) : false;
+  const rotated = item
+    ? { position: item.position, rotationY: wrapAngle(item.rotationY + Math.PI / 2) }
+    : null;
+  // Cheap check (a few SAT tests); re-evaluated whenever the inspector re-renders
+  const canRotate90 = rotatable && rotated !== null && isValidTransform(uid, rotated);
+
   const rotate90 = () => {
-    if (!item) return;
-    dispatch(
-      setItemTransform({
-        uid,
-        position: item.position,
-        rotationY: wrapAngle(item.rotationY + Math.PI / 2),
-      })
-    );
+    if (!rotated || !canRotate90) return;
+    dispatch(setItemTransform({ uid, ...rotated }));
   };
 
   const remove = () => {
@@ -112,23 +114,32 @@ const Inspector: FC = () => {
 
       {!isRoom && (
         <div className="inspector-actions">
-          <button
-            type="button"
-            className={snap.mode === "translate" ? "active" : ""}
-            onClick={() => setGizmoMode("translate")}
-          >
-            Move
-          </button>
-          <button
-            type="button"
-            className={snap.mode === "rotate" ? "active" : ""}
-            onClick={() => setGizmoMode("rotate")}
-          >
-            Rotate
-          </button>
-          <button type="button" onClick={rotate90}>
-            ⟳ 90°
-          </button>
+          {rotatable && (
+            <>
+              <button
+                type="button"
+                className={snap.mode === "translate" ? "active" : ""}
+                onClick={() => setGizmoMode("translate")}
+              >
+                Move
+              </button>
+              <button
+                type="button"
+                className={snap.mode === "rotate" ? "active" : ""}
+                onClick={() => setGizmoMode("rotate")}
+              >
+                Rotate
+              </button>
+              <button
+                type="button"
+                onClick={rotate90}
+                disabled={!canRotate90}
+                title={canRotate90 ? undefined : "Not enough space to rotate"}
+              >
+                ⟳ 90°
+              </button>
+            </>
+          )}
           <button type="button" className="danger" onClick={remove}>
             Delete
           </button>

@@ -60,6 +60,11 @@
             color: #fff;
         }
 
+        &:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
         &.danger {
             margin-left: auto;
             border-color: #e0567a;

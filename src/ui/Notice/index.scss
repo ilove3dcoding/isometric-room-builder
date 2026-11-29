@@ -1,0 +1,22 @@
+.notice {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    z-index: 3;
+    transform: translateX(-50%);
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: #222;
+    color: #fff;
+    font: 14px system-ui, sans-serif;
+    box-shadow: 0 6px 24px #0000002e;
+    pointer-events: none;
+    animation: notice-in 160ms ease-out;
+}
+
+@keyframes notice-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 8px);
+    }
+}

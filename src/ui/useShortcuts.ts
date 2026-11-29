@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useAppDispatch } from "../store";
 import { removeItem } from "../store/roomSlice";
+import { sceneRegistry } from "../scene/placement/registry";
+import { canRotate } from "../scene/placement/rules";
 import {
   clearSelection,
   interaction,
@@ -28,7 +30,8 @@ export const useShortcuts = () => {
           clearSelection();
           dispatch(removeItem(uid));
         } else if (e.key.toLowerCase() === "r") {
-          toggleGizmoMode();
+          const entry = sceneRegistry.get(uid);
+          if (entry && canRotate(entry.placement)) toggleGizmoMode();
         }
       }
     };

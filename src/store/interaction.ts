@@ -1,5 +1,4 @@
 import { proxy } from "valtio";
-import type { Object3D } from "three";
 
 /**
  * Transient 3D interaction state (Valtio): selection, gizmo mode, part lists.
@@ -19,6 +18,8 @@ interface InteractionState {
   mode: GizmoMode;
   /** Part (mesh) names of every mounted object, published by the 3D side for the UI */
   partsByUid: Record<string, string[]>;
+  /** Short user-facing message (toast) */
+  notice: { id: number; text: string } | null;
 }
 
 export const interaction = proxy<InteractionState>({
@@ -26,7 +27,17 @@ export const interaction = proxy<InteractionState>({
   selectedPart: null,
   mode: "translate",
   partsByUid: {},
+  notice: null,
 });
+
+let noticeId = 0;
+export const showNotice = (text: string) => {
+  interaction.notice = { id: ++noticeId, text };
+};
+
+export const dismissNotice = (id: number) => {
+  if (interaction.notice?.id === id) interaction.notice = null;
+};
 
 export const select = (uid: string, part: string | null = null) => {
   interaction.selectedUid = uid;
@@ -45,9 +56,3 @@ export const setGizmoMode = (mode: GizmoMode) => {
 export const toggleGizmoMode = () => {
   interaction.mode = interaction.mode === "translate" ? "rotate" : "translate";
 };
-
-/**
- * Non-reactive registry of mounted scene objects by uid.
- * Used to attach TransformControls without scene.getObjectByName traversal.
- */
-export const objectRegistry = new Map<string, Object3D>();

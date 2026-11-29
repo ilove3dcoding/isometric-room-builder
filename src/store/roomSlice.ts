@@ -16,32 +16,39 @@ export interface PlacedItem {
   /** Yaw in radians (items rotate only around Y) */
   rotationY: number;
   parts: Record<string, PartAppearance>;
+  /** Set on add: the 3D side picks a free spot once the model's footprint is known */
+  autoPlace?: boolean;
 }
 
 export type RoomSurface = "walls" | "floor";
 export const ROOM_SURFACES: readonly RoomSurface[] = ["walls", "floor"];
+
+export const SURFACE_DEFAULTS: Record<RoomSurface, PartAppearance> = {
+  walls: { color: "#ee7cdd" },
+  floor: { color: "#eec7fe" },
+};
 
 export interface RoomState {
   items: PlacedItem[];
   surfaces: Record<RoomSurface, PartAppearance>;
 }
 
-const initialState: RoomState = {
+export const createInitialRoomState = (): RoomState => ({
   items: [
     { uid: "initial-sofa", defId: "sofa", position: [0, 0, 0], rotationY: 0, parts: {} },
   ],
   surfaces: {
-    walls: { color: "#ee7cdd" },
-    floor: { color: "#eec7fe" },
+    walls: { ...SURFACE_DEFAULTS.walls },
+    floor: { ...SURFACE_DEFAULTS.floor },
   },
-};
+});
 
 const findItem = (state: RoomState, uid: string) =>
   state.items.find((item) => item.uid === uid);
 
 export const roomSlice = createSlice({
   name: "room",
-  initialState,
+  initialState: createInitialRoomState,
   reducers: {
     addItem: {
       reducer(state, action: PayloadAction<PlacedItem>) {
@@ -50,10 +57,18 @@ export const roomSlice = createSlice({
       },
       prepare(defId: string, position: Vec3 = [0, 0, 0]) {
         return {
-          payload: { uid: nanoid(), defId, position, rotationY: 0, parts: {} },
+          payload: {
+            uid: nanoid(),
+            defId,
+            position,
+            rotationY: 0,
+            parts: {},
+            autoPlace: true,
+          },
         };
       },
     },
+    resetRoom: () => createInitialRoomState(),
     removeItem(state, action: PayloadAction<string>) {
       state.items = state.items.filter((item) => item.uid !== action.payload);
     },
@@ -65,6 +80,7 @@ export const roomSlice = createSlice({
       if (!item) return;
       item.position = action.payload.position;
       item.rotationY = action.payload.rotationY;
+      delete item.autoPlace;
     },
     setPartAppearance(
       state,
@@ -88,6 +104,7 @@ export const roomSlice = createSlice({
 export const {
   addItem,
   removeItem,
+  resetRoom,
   setItemTransform,
   setPartAppearance,
   setSurfaceAppearance,
