@@ -1,0 +1,20 @@
+.color-palette {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 6px;
+    user-select: none;
+}
+
+.color-swatch {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    border: 1px solid #0000001a;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 0;
+
+    &.active {
+        outline: 2px solid #222;
+        outline-offset: 1px;
+    }
+}

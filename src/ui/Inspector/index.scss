@@ -1,0 +1,70 @@
+.inspector {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 2;
+    width: min(320px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 6px 24px #0000001f;
+    font-family: system-ui, sans-serif;
+    color: #222;
+
+    button {
+        font: inherit;
+        cursor: pointer;
+    }
+}
+
+.inspector-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    h2 {
+        font-size: 16px;
+        font-weight: 600;
+    }
+}
+
+.inspector-close {
+    border: none;
+    background: none;
+    font-size: 22px;
+    line-height: 1;
+    color: #777;
+}
+
+.inspector-parts,
+.inspector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    button {
+        padding: 5px 10px;
+        border: 1px solid #ddd;
+        border-radius: 999px;
+        background: #f6f6f6;
+        font-size: 12px;
+
+        &.active {
+            background: #222;
+            border-color: #222;
+            color: #fff;
+        }
+
+        &.danger {
+            margin-left: auto;
+            border-color: #e0567a;
+            color: #e0567a;
+            background: #fff;
+        }
+    }
+}
