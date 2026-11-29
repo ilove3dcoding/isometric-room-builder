@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { FC, useEffect, useMemo } from "react";
 import shadowVertexShader from "../shaders/shadow/vertex.glsl";
 import shadowFragmentShader from "../shaders/shadow/fragment.glsl";
-import { FLOOR_Y } from "./constants";
+import type { Footprint } from "./placement/footprint";
 
-const SHADOW_LIFT = 0.005; // avoid z-fighting with the floor
+const SHADOW_LIFT = 0.005; // above the item base, avoids z-fighting with the floor
 
 /** Shared by every item shadow — created once, lives for the app lifetime */
 const shadowMaterial = new THREE.ShaderMaterial({
@@ -21,31 +21,23 @@ const shadowMaterial = new THREE.ShaderMaterial({
 const noRaycast = () => null;
 
 interface ItemShadowProps {
-  /** Mesh whose XZ footprint defines the shadow (local to the item group) */
-  mesh: THREE.Mesh;
+  /** Shadow rectangle in the item's pivot space (y = 0 is the item base) */
+  rect: Footprint;
 }
 
 /** Fake contact shadow. Child of the item group, so it follows move + rotate for free. */
-const ItemShadow: FC<ItemShadowProps> = ({ mesh }) => {
-  const { geometry, position } = useMemo(() => {
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    mesh.updateMatrix();
-    const box = mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrix);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    return {
-      geometry: new THREE.PlaneGeometry(size.x, size.z),
-      position: new THREE.Vector3(center.x, FLOOR_Y + SHADOW_LIFT, center.z),
-    };
-  }, [mesh]);
-
+const ItemShadow: FC<ItemShadowProps> = ({ rect }) => {
+  const geometry = useMemo(
+    () => new THREE.PlaneGeometry(rect.maxX - rect.minX, rect.maxZ - rect.minZ),
+    [rect]
+  );
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
     <mesh
       geometry={geometry}
       material={shadowMaterial}
-      position={position}
+      position={[(rect.minX + rect.maxX) / 2, SHADOW_LIFT, (rect.minZ + rect.maxZ) / 2]}
       rotation-x={-Math.PI / 2}
       raycast={noRaycast}
     />

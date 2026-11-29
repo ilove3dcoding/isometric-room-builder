@@ -12,8 +12,12 @@ export interface Appearance {
   brightness: number;
 }
 
+/** Part key of a hit object: `userData.slot` when set, otherwise the object name */
+export const partKeyOf = (object: THREE.Object3D): string =>
+  (object.userData.slot as string | undefined) ?? object.name;
+
 /**
- * One BakedMaterial per part (mesh name) + hover highlight without React re-renders.
+ * One BakedMaterial per part (slot) + hover highlight without React re-renders.
  * Materials are disposed on unmount / when the part list changes.
  * `appearance` should be memoized by the caller.
  */
@@ -60,10 +64,11 @@ export const useBakedParts = (
   const onPointerOver = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
+      const key = partKeyOf(e.object);
       const previous = hoveredRef.current;
-      hoveredRef.current = e.object.name;
-      if (previous && previous !== e.object.name) apply(previous);
-      apply(e.object.name);
+      hoveredRef.current = key;
+      if (previous && previous !== key) apply(previous);
+      apply(key);
       setHovered(true);
     },
     [apply]
@@ -71,9 +76,10 @@ export const useBakedParts = (
 
   const onPointerOut = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
-      if (hoveredRef.current !== e.object.name) return;
+      const key = partKeyOf(e.object);
+      if (hoveredRef.current !== key) return;
       hoveredRef.current = null;
-      apply(e.object.name);
+      apply(key);
       setHovered(false);
     },
     [apply]

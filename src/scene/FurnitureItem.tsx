@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { FC, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useCursor, useGLTF } from "@react-three/drei";
-import { DEFAULT_COLOR, FurnitureDef } from "../catalog/catalog";
-import { PlacedItem, removeItem, setItemTransform } from "../store/roomSlice";
+import { FurnitureDef, slotDefaultColor, slotIdsFor, slotOfMesh } from "../catalog/catalog";
+import { resolveArtwork, useArtworkManifest } from "../catalog/artworks";
+import { cancelNewItem, PlacedItem, placeNewItem } from "../store/roomSlice";
 import { useAppDispatch } from "../store";
 import {
   clearSelection,
@@ -13,19 +14,33 @@ import {
   toggleGizmoMode,
 } from "../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "./materials/bakedMaterial";
-import { Appearance, useBakedParts } from "./materials/useBakedParts";
+import { Appearance, partKeyOf, useBakedParts } from "./materials/useBakedParts";
 import { useBakedTexture } from "./useBakedTexture";
-import { FURNITURE_TEXTURE } from "./constants";
+import { CLICK_TOLERANCE, FURNITURE_TEXTURE } from "./constants";
 import ItemShadow from "./ItemShadow";
-import { computeFootprint, shrinkFootprint } from "./placement/footprint";
+import {
+  boxInPivotSpace,
+  computeModelLayout,
+  getModelLayout,
+  meshesBox,
+} from "./models/layout";
+import WindowGlass from "./decor/WindowGlass";
+import ArtworkCanvas from "./decor/ArtworkCanvas";
+import { fitArtwork, fittedFrameGeometry } from "./decor/artworkFrame";
+import { shrinkFootprint } from "./placement/footprint";
 import { sceneRegistry } from "./placement/registry";
-import { canRotate, findFreeSpot } from "./placement/rules";
+import { canRotate, findFreeSpot, resolvePlacement, Shape } from "./placement/rules";
 
 /** Lets items touch without being reported as overlapping */
 const COLLISION_MARGIN = 0.01;
 
 const isMesh = (object: THREE.Object3D): object is THREE.Mesh =>
   (object as THREE.Mesh).isMesh === true;
+
+const noSpaceMessage = (def: FurnitureDef) =>
+  def.placement === "surface"
+    ? `No free table or commode for ${def.label.toLowerCase()}`
+    : `No free space for ${def.label.toLowerCase()}`;
 
 interface FurnitureItemProps {
   item: PlacedItem;
@@ -40,69 +55,133 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
 
   // GLTF geometry is cached & shared by useGLTF — never dispose it here
   const meshes = useMemo(() => gltf.scene.children.filter(isMesh), [gltf]);
-  const partNames = useMemo(() => meshes.map((mesh) => mesh.name), [meshes]);
-  const shadowMesh = useMemo(
-    () => meshes.find((mesh) => mesh.name === def.shadowMesh),
-    [meshes, def.shadowMesh]
+  const slotIds = useMemo(
+    () => slotIdsFor(def, meshes.map((mesh) => mesh.name)),
+    [def, meshes]
+  );
+  // Paintings: the frame adapts to the chosen artwork's aspect ratio
+  const manifest = useArtworkManifest();
+  const artworkFrame = useMemo(
+    () => meshes.find((m) => m.name === def.artworkFrame),
+    [meshes, def.artworkFrame]
+  );
+  const artwork = artworkFrame ? resolveArtwork(manifest, item.options?.artwork) : null;
+  const artworkFit = useMemo(
+    () => (artworkFrame ? fitArtwork(artworkFrame, artwork) : null),
+    [artworkFrame, artwork]
+  );
+  const fittedGeometry = useMemo(
+    () => (artworkFrame && artworkFit ? fittedFrameGeometry(artworkFrame, artworkFit) : null),
+    [artworkFrame, artworkFit]
+  );
+  useEffect(() => () => fittedGeometry?.dispose(), [fittedGeometry]);
+  const geometryOf = (mesh: THREE.Mesh) =>
+    fittedGeometry && mesh === artworkFrame ? fittedGeometry : mesh.geometry;
+
+  const glassFrame = useMemo(
+    () => meshes.find((m) => m.name === def.glassFrame),
+    [meshes, def.glassFrame]
   );
 
-  const footprint = useMemo(
-    () => shrinkFootprint(computeFootprint(meshes), COLLISION_MARGIN),
-    [meshes]
+  const layout = useMemo(() => {
+    if (!fittedGeometry || !artworkFrame) return getModelLayout(gltf.scene, meshes, def.placement);
+    // Same pivot (the resize is symmetric), but a different footprint / height
+    const resized = artworkFrame.clone();
+    resized.geometry = fittedGeometry;
+    return computeModelLayout(
+      meshes.map((m) => (m === artworkFrame ? resized : m)),
+      def.placement
+    );
+  }, [gltf, meshes, def.placement, fittedGeometry, artworkFrame]);
+
+  const shape = useMemo<Shape>(
+    () => ({
+      placement: def.placement,
+      footprint: shrinkFootprint(layout.footprint, COLLISION_MARGIN),
+      minY: layout.minY,
+      maxY: layout.maxY,
+    }),
+    [def.placement, layout]
   );
+
+  const shadowRect = useMemo(() => {
+    const mesh = meshes.find((m) => m.name === def.shadowMesh);
+    if (!mesh) return null;
+    const b = boxInPivotSpace(meshesBox([mesh]), layout.inner);
+    return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
+  }, [meshes, def.shadowMesh, layout]);
 
   const appearance = useMemo(() => {
     const result: Record<string, Appearance> = {};
-    partNames.forEach((name) => {
-      const override = item.parts[name];
-      result[name] = {
-        color: override?.color ?? def.colors?.[name] ?? DEFAULT_COLOR,
+    slotIds.forEach((id) => {
+      const override = item.parts[id];
+      result[id] = {
+        color: override?.color ?? slotDefaultColor(def, id),
         brightness: override?.brightness ?? DEFAULT_BRIGHTNESS,
       };
     });
     return result;
-  }, [partNames, item.parts, def.colors]);
+  }, [slotIds, item.parts, def]);
 
   const { materials, hovered, onPointerOver, onPointerOut } = useBakedParts(
     texture,
-    partNames,
+    slotIds,
     appearance
   );
   useCursor(hovered);
 
-  // Publish object + footprint for controls / placement rules, part names for the UI
+  // Publish object + shape for controls / placement rules, part names for the UI
   useLayoutEffect(() => {
     const group = groupRef.current;
     if (!group) return;
-    sceneRegistry.set(item.uid, { object: group, footprint, placement: def.placement });
-    interaction.partsByUid[item.uid] = [...new Set(partNames)];
+    sceneRegistry.set(item.uid, {
+      object: group,
+      ...shape,
+      isSupport: def.support === true,
+      supportUid: item.supportUid,
+    });
+    interaction.partsByUid[item.uid] = slotIds;
     return () => {
       sceneRegistry.delete(item.uid);
       delete interaction.partsByUid[item.uid];
     };
-  }, [item.uid, partNames, footprint, def.placement]);
+  }, [item.uid, item.supportUid, slotIds, shape, def.support]);
 
-  // Newly added item: pick the closest free spot now that the footprint is known.
+  // Newly added item: pick the closest free spot to where the model sat in Blender.
   // The group stays hidden until then, so it never flashes inside another item.
   useLayoutEffect(() => {
     if (!item.autoPlace) return;
-    const spot = findFreeSpot(footprint, def.placement, item.uid, item.position);
+    const spot = findFreeSpot(shape, item.uid, layout.natural);
     if (spot) {
-      dispatch(setItemTransform({ uid: item.uid, ...spot }));
+      dispatch(placeNewItem({ uid: item.uid, ...spot }));
       return;
     }
-    // Room is full for this footprint: refuse instead of overlapping
+    // No room for it: refuse instead of overlapping (leaves no history step)
     if (interaction.selectedUid === item.uid) clearSelection();
-    dispatch(removeItem(item.uid));
-    showNotice(`No free space for ${def.label.toLowerCase()}`);
-  }, [item.autoPlace, item.uid, item.position, footprint, def.placement, def.label, dispatch]);
+    dispatch(cancelNewItem(item.uid));
+    showNotice(noSpaceMessage(def));
+  }, [item.autoPlace, item.uid, shape, layout, def, dispatch]);
+
+  // Shape changed after placement (e.g. a taller artwork): keep it valid, merged into that step
+  const placedShape = useRef(shape);
+  useEffect(() => {
+    if (placedShape.current === shape || item.autoPlace) return;
+    placedShape.current = shape;
+    const current = { position: item.position, rotationY: item.rotationY };
+    if (resolvePlacement(shape, current, item.uid)) return;
+    const spot = findFreeSpot(shape, item.uid, current);
+    if (spot) dispatch(placeNewItem({ uid: item.uid, ...spot }));
+    else showNotice(`Not enough space for this ${def.label.toLowerCase()}`);
+  }, [shape, item.uid, item.position, item.rotationY, item.autoPlace, def.label, dispatch]);
 
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
+      if (e.delta > CLICK_TOLERANCE) return; // end of a gizmo drag
       e.stopPropagation();
-      select(item.uid, e.object.name);
+      const key = partKeyOf(e.object);
+      select(item.uid, slotIds.includes(key) ? key : null);
     },
-    [item.uid]
+    [item.uid, slotIds]
   );
 
   const handleContextMenu = useCallback(
@@ -126,18 +205,30 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
       onPointerOver={onPointerOver}
       onPointerOut={onPointerOut}
     >
-      {meshes.map((mesh) => (
-        <mesh
-          key={mesh.uuid}
-          name={mesh.name}
-          geometry={mesh.geometry}
-          material={materials.get(mesh.name)}
-          position={mesh.position}
-          quaternion={mesh.quaternion}
-          scale={mesh.scale}
-        />
-      ))}
-      {shadowMesh && <ItemShadow mesh={shadowMesh} />}
+      {/* Inner transform: raw GLTF space -> normalized pivot space */}
+      <group position={layout.inner.position} rotation-y={layout.inner.rotationY}>
+        {meshes.map((mesh) => (
+          <mesh
+            key={mesh.uuid}
+            name={mesh.name}
+            userData={{ slot: slotOfMesh(def, mesh.name) }}
+            geometry={geometryOf(mesh)}
+            material={materials.get(slotOfMesh(def, mesh.name))}
+            position={mesh.position}
+            quaternion={mesh.quaternion}
+            scale={mesh.scale}
+          />
+        ))}
+        {glassFrame && <WindowGlass frame={glassFrame} slot={slotOfMesh(def, glassFrame.name)} />}
+        {artworkFrame && artworkFit && (
+          <ArtworkCanvas
+            fit={artworkFit}
+            artwork={artwork}
+            slot={slotOfMesh(def, artworkFrame.name)}
+          />
+        )}
+      </group>
+      {shadowRect && <ItemShadow rect={shadowRect} />}
     </group>
   );
 };

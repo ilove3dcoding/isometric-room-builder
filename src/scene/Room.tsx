@@ -8,7 +8,7 @@ import { interaction, ROOM_UID, select } from "../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "./materials/bakedMaterial";
 import { Appearance, useBakedParts } from "./materials/useBakedParts";
 import { useBakedTexture } from "./useBakedTexture";
-import { ROOM_MODEL, ROOM_TEXTURE } from "./constants";
+import { CLICK_TOLERANCE, ROOM_MODEL, ROOM_TEXTURE } from "./constants";
 
 const FALLBACK_COLOR = "#ffffff";
 
@@ -43,6 +43,8 @@ const Room: FC = () => {
   }, []);
 
   const handleClick = useCallback((e: ThreeEvent<MouseEvent>) => {
+    // Releasing a gizmo drag over the room must not select it
+    if (e.delta > CLICK_TOLERANCE) return;
     e.stopPropagation();
     select(ROOM_UID, e.object.name);
   }, []);

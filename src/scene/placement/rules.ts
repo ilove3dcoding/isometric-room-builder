@@ -1,34 +1,29 @@
 import * as THREE from "three";
 import type { Placement } from "../../catalog/catalog";
 import type { Vec3 } from "../../store/roomSlice";
-import { GRID_STEP } from "../constants";
+import { FLOOR_Y, GRID_STEP, WALL_ITEM_MAX_Y, WALL_ITEM_MIN_Y } from "../constants";
 import {
   Footprint,
   isInsideBounds,
   rectsOverlap,
   ROOM_BOUNDS,
+  Vec2,
   worldCorners,
 } from "./footprint";
-import { sceneRegistry } from "./registry";
+import { sceneRegistry, SceneEntry } from "./registry";
 
 export interface Transform {
   position: Vec3;
   rotationY: number;
 }
 
-interface Candidate extends Transform {
-  footprint: Footprint;
-  placement: Placement;
+/** Shape of the item being placed (registry entry minus the live object) */
+export type Shape = Pick<SceneEntry, "placement" | "footprint" | "minY" | "maxY">;
+
+export interface Resolved extends Transform {
+  /** Set for surface items: the item they stand on */
+  supportUid?: string;
 }
-
-/** Only free-standing floor items block each other (rugs, wall and surface items don't) */
-const collides = (placement: Placement) => placement === "floor";
-
-/** Wall items slide along their wall: the thinnest footprint axis is the wall normal */
-export const wallSlideAxis = (fp: Footprint): "x" | "z" =>
-  fp.maxX - fp.minX < fp.maxZ - fp.minZ ? "z" : "x";
-
-export const canRotate = (placement: Placement) => placement !== "wall";
 
 const yawEuler = new THREE.Euler(0, 0, 0, "YXZ");
 
@@ -36,109 +31,286 @@ const yawEuler = new THREE.Euler(0, 0, 0, "YXZ");
 export const getYaw = (object: THREE.Object3D) =>
   yawEuler.setFromQuaternion(object.quaternion, "YXZ").y;
 
-/** Wall items only need to stay within the wall's length, not the floor rect */
-const boundsFor = (candidate: Candidate): Footprint => {
-  if (candidate.placement !== "wall") return ROOM_BOUNDS;
-  return wallSlideAxis(candidate.footprint) === "x"
-    ? { ...ROOM_BOUNDS, minZ: -Infinity, maxZ: Infinity }
-    : { ...ROOM_BOUNDS, minX: -Infinity, maxX: Infinity };
+export const canRotate = (placement: Placement) => placement !== "wall";
+
+/** Wall items face +Z in pivot space: yaw 0 → slide along X (back wall), ±90° → along Z */
+export const wallSlideAxis = (rotationY: number): "x" | "z" =>
+  Math.abs(Math.sin(rotationY)) > 0.5 ? "z" : "x";
+
+const entryCorners = (entry: SceneEntry) => {
+  const { object } = entry;
+  return worldCorners(
+    entry.footprint,
+    [object.position.x, object.position.y, object.position.z],
+    getYaw(object)
+  );
 };
 
-/** Bounds + collision check against every other mounted item */
-export const isValidPlacement = (candidate: Candidate, excludeUid?: string) => {
-  const corners = worldCorners(candidate.footprint, candidate.position, candidate.rotationY);
-  if (!isInsideBounds(corners, boundsFor(candidate))) return false;
-  if (!collides(candidate.placement)) return true;
-
-  for (const [uid, entry] of sceneRegistry) {
-    if (uid === excludeUid || !collides(entry.placement)) continue;
-    const { object } = entry;
-    const other = worldCorners(
-      entry.footprint,
-      [object.position.x, object.position.y, object.position.z],
-      getYaw(object)
-    );
-    if (rectsOverlap(corners, other)) return false;
+const pointInConvex = ([px, pz]: Vec2, poly: readonly Vec2[]) => {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i];
+    const [bx, bz] = poly[(i + 1) % poly.length];
+    const cross = (bx - ax) * (pz - az) - (bz - az) * (px - ax);
+    if (Math.abs(cross) < 1e-6) continue;
+    const s = Math.sign(cross);
+    if (sign === 0) sign = s;
+    else if (s !== sign) return false;
   }
   return true;
 };
 
-/** Valid placement check for an already-mounted item (uses its registered footprint) */
-export const isValidTransform = (uid: string, transform: Transform) => {
-  const entry = sceneRegistry.get(uid);
-  if (!entry) return false;
-  return isValidPlacement(
-    { ...transform, footprint: entry.footprint, placement: entry.placement },
-    uid
-  );
+const overlapsAny = (
+  corners: readonly Vec2[],
+  excludeUid: string | undefined,
+  filter: (uid: string, entry: SceneEntry) => boolean
+) => {
+  for (const [uid, entry] of sceneRegistry) {
+    if (uid === excludeUid || !filter(uid, entry)) continue;
+    if (rectsOverlap(corners, entryCorners(entry))) return true;
+  }
+  return false;
 };
+
+/** World Y range of a mounted item */
+const entryYRange = (entry: SceneEntry): [number, number] => [
+  entry.object.position.y + entry.minY,
+  entry.object.position.y + entry.maxY,
+];
+
+/** Wall items block each other in 3D: same wall, or across the corner */
+const overlapsWallItem = (
+  corners: readonly Vec2[],
+  [minY, maxY]: [number, number],
+  excludeUid: string | undefined
+) => {
+  for (const [uid, entry] of sceneRegistry) {
+    if (uid === excludeUid || entry.placement !== "wall") continue;
+    const [otherMin, otherMax] = entryYRange(entry);
+    if (Math.min(maxY, otherMax) - Math.max(minY, otherMin) <= 1e-4) continue;
+    if (rectsOverlap(corners, entryCorners(entry))) return true;
+  }
+  return false;
+};
+
+/** Supports whose top fully contains the footprint, highest first */
+const findSupport = (corners: readonly Vec2[], excludeUid?: string) => {
+  let best: { uid: string; top: number } | undefined;
+  for (const [uid, entry] of sceneRegistry) {
+    if (uid === excludeUid || !entry.isSupport) continue;
+    const top = entryCorners(entry);
+    if (!corners.every((corner) => pointInConvex(corner, top))) continue;
+    const topY = entry.object.position.y + entry.maxY;
+    if (!best || topY > best.top) best = { uid, top: topY };
+  }
+  return best;
+};
+
+/** Surface items currently standing on `supportUid` */
+const isOnSupport = (supportUid: string) => (_uid: string, entry: SceneEntry) =>
+  entry.placement === "surface" && entry.supportUid === supportUid;
+
+/**
+ * Validates a candidate transform and resolves the dependent coordinates
+ * (y for floor / surface items, support for surface items). Returns null if invalid.
+ */
+export const resolvePlacement = (
+  shape: Shape,
+  candidate: Transform,
+  excludeUid?: string
+): Resolved | null => {
+  const { position, rotationY } = candidate;
+  const corners = worldCorners(shape.footprint, position, rotationY);
+
+  switch (shape.placement) {
+    case "floor": {
+      if (!isInsideBounds(corners, ROOM_BOUNDS)) return null;
+      const blocked = overlapsAny(corners, excludeUid, (_, e) => e.placement === "floor");
+      return blocked ? null : { position: [position[0], FLOOR_Y, position[2]], rotationY };
+    }
+
+    case "flat":
+      return isInsideBounds(corners, ROOM_BOUNDS)
+        ? { position: [position[0], FLOOR_Y, position[2]], rotationY }
+        : null;
+
+    case "wall": {
+      const axis = wallSlideAxis(rotationY);
+      const bounds: Footprint =
+        axis === "x"
+          ? { ...ROOM_BOUNDS, minZ: -Infinity, maxZ: Infinity }
+          : { ...ROOM_BOUNDS, minX: -Infinity, maxX: Infinity };
+      if (!isInsideBounds(corners, bounds)) return null;
+      const y = position[1];
+      const yRange: [number, number] = [y + shape.minY, y + shape.maxY];
+      if (yRange[0] < WALL_ITEM_MIN_Y || yRange[1] > WALL_ITEM_MAX_Y) return null;
+      if (overlapsWallItem(corners, yRange, excludeUid)) return null;
+      return { position: [...position], rotationY };
+    }
+
+    case "surface": {
+      const support = findSupport(corners, excludeUid);
+      if (!support) return null;
+      const blocked = overlapsAny(corners, excludeUid, isOnSupport(support.uid));
+      if (blocked) return null;
+      return {
+        position: [position[0], support.top, position[2]],
+        rotationY,
+        supportUid: support.uid,
+      };
+    }
+  }
+};
+
+/** Shape of a mounted item */
+export const shapeOf = (uid: string): Shape | undefined => sceneRegistry.get(uid);
 
 /**
  * Resolve a drag step: accept the candidate, or slide along one axis,
- * or stay at the last valid position.
+ * or stay at the last valid transform.
  */
 export const resolveMove = (
   uid: string,
   candidate: Vec3,
-  lastValid: Vec3,
-  rotationY: number
-): Vec3 => {
+  last: Resolved
+): Resolved => {
+  const shape = shapeOf(uid);
+  if (!shape) return last;
+  const [lx, ly, lz] = last.position;
+  const [cx, cy, cz] = candidate;
+  // Slide along one axis when the full step is blocked (y matters for wall items only)
   const options: Vec3[] = [
     candidate,
-    [candidate[0], lastValid[1], lastValid[2]],
-    [lastValid[0], lastValid[1], candidate[2]],
+    [cx, cy, lz],
+    [lx, cy, cz],
+    [cx, ly, cz],
+    [lx, cy, lz],
+    [lx, ly, lz],
   ];
-  return (
-    options.find((position) => isValidTransform(uid, { position, rotationY })) ?? lastValid
-  );
+  for (const position of options) {
+    const resolved = resolvePlacement(shape, { position, rotationY: last.rotationY }, uid);
+    if (resolved) return resolved;
+  }
+  return last;
+};
+
+/**
+ * The two walls form an L around the corner (minX, minZ). Unfolding it into one strip,
+ * a wall item dragged past the corner continues on the other wall at the same distance.
+ * `candidate` is expressed in the frame of the wall the drag started on.
+ */
+export const foldAcrossCorner = (candidate: Vec3, start: Transform): Transform => {
+  const corner = ROOM_BOUNDS.minX; // the room is symmetric: minX === minZ
+  const [x, y, z] = candidate;
+  const axis = wallSlideAxis(start.rotationY);
+  if (axis === "x" && x < corner) {
+    // back wall (z = const) -> side wall; keep the depth offset from the wall
+    return { position: [z, y, 2 * corner - x], rotationY: Math.PI / 2 };
+  }
+  if (axis === "z" && z < corner) {
+    // side wall (x = const) -> back wall
+    return { position: [2 * corner - z, y, x], rotationY: 0 };
+  }
+  return { position: candidate, rotationY: start.rotationY };
+};
+
+/** Drag step for wall items: may switch walls; falls back to keeping the height, then to last */
+export const resolveWallMove = (
+  uid: string,
+  candidate: Vec3,
+  start: Transform,
+  last: Resolved
+): Resolved => {
+  const shape = shapeOf(uid);
+  if (!shape) return last;
+  const options: Vec3[] = [candidate, [candidate[0], last.position[1], candidate[2]]];
+  for (const option of options) {
+    const resolved = resolvePlacement(shape, foldAcrossCorner(option, start), uid);
+    if (resolved) return resolved;
+  }
+  return last;
 };
 
 const SEARCH_STEP = GRID_STEP * 2;
-const ROTATIONS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 
 /**
- * Closest free transform to `origin` (rings of growing radius on a grid).
- * Returns null when the room is full for this footprint.
+ * Same spot on the other wall. The room is symmetric about the x = z diagonal
+ * (both inner wall faces at −1.55), so mirroring swaps x/z and the wall yaw (0 ↔ 90°).
+ */
+const mirrorToOtherWall = ({ position: [x, y, z], rotationY }: Transform): Transform => ({
+  position: [z, y, x],
+  rotationY: wallSlideAxis(rotationY) === "x" ? Math.PI / 2 : 0,
+});
+const ROTATION_OFFSETS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+
+interface SearchOptions {
+  /** Keep the origin rotation (no 90° alternatives) */
+  fixedRotation?: boolean;
+  /** Max distance from the origin along each axis */
+  maxDistance?: number;
+}
+
+/**
+ * Closest valid transform to `origin` (rings of growing radius on a grid).
+ * Returns null when there is no room for this shape.
  */
 export const findFreeSpot = (
-  footprint: Footprint,
-  placement: Placement,
+  shape: Shape,
   excludeUid: string,
-  origin: Vec3 = [0, 0, 0]
-): Transform | null => {
-  const span = Math.max(
-    ROOM_BOUNDS.maxX - ROOM_BOUNDS.minX,
-    ROOM_BOUNDS.maxZ - ROOM_BOUNDS.minZ
-  );
+  origin: Transform,
+  { fixedRotation = false, maxDistance }: SearchOptions = {}
+): Resolved | null => {
+  const span =
+    maxDistance ??
+    Math.max(ROOM_BOUNDS.maxX - ROOM_BOUNDS.minX, ROOM_BOUNDS.maxZ - ROOM_BOUNDS.minZ);
   const maxRing = Math.ceil(span / SEARCH_STEP);
-  const rotations = canRotate(placement) ? ROTATIONS : [0];
-  const axis = placement === "wall" ? wallSlideAxis(footprint) : null;
+  const isWall = shape.placement === "wall";
 
-  for (const rotationY of rotations) {
+  // Starting transforms, in order of preference
+  const starts: Transform[] = isWall
+    ? [origin, ...(fixedRotation ? [] : [mirrorToOtherWall(origin)])]
+    : canRotate(shape.placement) && !fixedRotation
+      ? ROTATION_OFFSETS.map((offset) => ({ ...origin, rotationY: origin.rotationY + offset }))
+      : [origin];
+
+  for (const start of starts) {
+    // Wall items: grid in the wall plane (along the wall × height); others: floor plane
+    const slide = isWall ? wallSlideAxis(start.rotationY) : null;
     for (let ring = 0; ring <= maxRing; ring++) {
-      // Collect the ring cells and try the nearest ones first
       const cells: [number, number][] = [];
       for (let i = -ring; i <= ring; i++) {
         for (let k = -ring; k <= ring; k++) {
-          if (Math.max(Math.abs(i), Math.abs(k)) !== ring) continue;
-          if (axis === "x" && k !== 0) continue; // wall items: slide along X only
-          if (axis === "z" && i !== 0) continue; // wall items: slide along Z only
-          cells.push([i, k]);
+          if (Math.max(Math.abs(i), Math.abs(k)) === ring) cells.push([i, k]);
         }
       }
       cells.sort((a, b) => a[0] ** 2 + a[1] ** 2 - (b[0] ** 2 + b[1] ** 2));
 
       for (const [i, k] of cells) {
-        const position: Vec3 = [
-          origin[0] + i * SEARCH_STEP,
-          origin[1],
-          origin[2] + k * SEARCH_STEP,
-        ];
-        if (isValidPlacement({ position, rotationY, footprint, placement }, excludeUid)) {
-          return { position, rotationY };
-        }
+        const [x, y, z] = start.position;
+        const u = i * SEARCH_STEP;
+        const v = k * SEARCH_STEP;
+        const position: Vec3 =
+          slide === "x" ? [x + u, y + v, z] : slide === "z" ? [x, y + v, z + u] : [x + u, y, z + v];
+        const resolved = resolvePlacement(
+          shape,
+          { position, rotationY: start.rotationY },
+          excludeUid
+        );
+        if (resolved) return resolved;
       }
     }
   }
   return null;
+};
+
+const NUDGE_DISTANCE = 0.3;
+
+/** Rotate in place, or nudge to the nearest free spot within NUDGE_DISTANCE */
+export const resolveRotation = (uid: string, target: Transform): Resolved | null => {
+  const shape = shapeOf(uid);
+  if (!shape || !canRotate(shape.placement)) return null;
+  return (
+    resolvePlacement(shape, target, uid) ??
+    findFreeSpot(shape, uid, target, { fixedRotation: true, maxDistance: NUDGE_DISTANCE })
+  );
 };

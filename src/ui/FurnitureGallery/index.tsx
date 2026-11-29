@@ -1,8 +1,13 @@
 import { FC, useState } from "react";
-import { catalog, FurnitureCategory, FurnitureDef } from "../../catalog/catalog";
-import { addItem, resetRoom } from "../../store/roomSlice";
+import {
+  catalog,
+  FurnitureCategory,
+  FurnitureDef,
+  thumbnailOf,
+} from "../../catalog/catalog";
+import { addItem } from "../../store/roomSlice";
 import { useAppDispatch } from "../../store";
-import { clearSelection, select } from "../../store/interaction";
+import { select } from "../../store/interaction";
 import "./index.css";
 
 type Tab = "all" | FurnitureCategory;
@@ -26,12 +31,6 @@ const FurnitureGallery: FC = () => {
     select(action.payload.uid);
   };
 
-  const handleReset = () => {
-    if (!window.confirm("Reset the room to its default state?")) return;
-    clearSelection();
-    dispatch(resetRoom());
-  };
-
   return (
     <div className={`furniture-gallery ${isOpen ? "opened" : ""}`}>
       <button
@@ -51,9 +50,6 @@ const FurnitureGallery: FC = () => {
             {tab.label}
           </button>
         ))}
-        <button type="button" className="reset" onClick={handleReset}>
-          Reset room
-        </button>
       </div>
       <ul className="furniture-grid">
         {visibleItems
@@ -69,15 +65,24 @@ const FurnitureGallery: FC = () => {
 const FurnitureTile: FC<{ def: FurnitureDef; onClick: () => void }> = ({
   def,
   onClick,
-}) => (
-  <li className="furniture-tile" onClick={onClick}>
-    {def.thumbnail ? (
-      <img src={`${import.meta.env.BASE_URL}${def.thumbnail}`} alt={def.label} />
-    ) : (
-      <div className="furniture-tile-placeholder">{def.label[0]}</div>
-    )}
-    <h3>{def.label}</h3>
-  </li>
-);
+}) => {
+  const [broken, setBroken] = useState(false);
+
+  return (
+    <li className="furniture-tile" onClick={onClick}>
+      {broken ? (
+        <div className="furniture-tile-placeholder">{def.label[0]}</div>
+      ) : (
+        <img
+          src={`${import.meta.env.BASE_URL}${thumbnailOf(def)}`}
+          alt={def.label}
+          loading="lazy"
+          onError={() => setBroken(true)}
+        />
+      )}
+      <h3>{def.label}</h3>
+    </li>
+  );
+};
 
 export default FurnitureGallery;

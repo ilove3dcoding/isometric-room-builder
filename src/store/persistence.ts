@@ -8,7 +8,8 @@ import {
 } from "./roomSlice";
 
 const STORAGE_KEY = "isometric-room-builder:room";
-const VERSION = 1;
+/** v2: pivot-normalized positions (v1 saves used raw Blender origins and are discarded) */
+const VERSION = 2;
 const SAVE_DELAY_MS = 300;
 
 interface SavedRoom {
@@ -41,7 +42,7 @@ const sanitizeParts = (value: unknown): Record<string, PartAppearance> =>
 /** Drop malformed items and items whose model is no longer in the catalog */
 const sanitizeItem = (value: unknown): PlacedItem | null => {
   if (!isRecord(value)) return null;
-  const { uid, defId, position, rotationY, parts, autoPlace } = value;
+  const { uid, defId, position, rotationY, parts, supportUid, options, autoPlace } = value;
   if (typeof uid !== "string" || typeof defId !== "string") return null;
   if (!getFurnitureDef(defId) || !isVec3(position) || !isFiniteNumber(rotationY)) return null;
   return {
@@ -50,6 +51,16 @@ const sanitizeItem = (value: unknown): PlacedItem | null => {
     position,
     rotationY,
     parts: sanitizeParts(parts),
+    ...(typeof supportUid === "string" ? { supportUid } : {}),
+    ...(isRecord(options)
+      ? {
+          options: Object.fromEntries(
+            Object.entries(options).filter(
+              (entry): entry is [string, string] => typeof entry[1] === "string"
+            )
+          ),
+        }
+      : {}),
     ...(autoPlace === true ? { autoPlace: true } : {}),
   };
 };
@@ -58,8 +69,13 @@ const sanitizeRoom = (value: unknown): RoomState | undefined => {
   if (!isRecord(value) || !Array.isArray(value.items)) return undefined;
   const defaults = createInitialRoomState();
   const surfaces = isRecord(value.surfaces) ? value.surfaces : {};
+  const items = value.items
+    .map(sanitizeItem)
+    .filter((item): item is PlacedItem => item !== null);
+  const uids = new Set(items.map((item) => item.uid));
   return {
-    items: value.items.map(sanitizeItem).filter((item): item is PlacedItem => item !== null),
+    // Surface items whose support is gone would float — drop them
+    items: items.filter((item) => !item.supportUid || uids.has(item.supportUid)),
     surfaces: Object.fromEntries(
       ROOM_SURFACES.map((surface) => [
         surface,
@@ -101,22 +117,22 @@ export const clearSavedRoom = () => {
 
 /** Debounced save whenever the `room` slice reference changes */
 export const persistRoom = (store: {
-  getState: () => { room: RoomState };
+  getState: () => { room: { present: RoomState } };
   subscribe: (listener: () => void) => () => void;
 }) => {
-  let lastRoom = store.getState().room;
+  let lastRoom = store.getState().room.present;
   let timer: number | undefined;
 
   const flush = () => {
     window.clearTimeout(timer);
     timer = undefined;
-    saveRoom(store.getState().room);
+    saveRoom(store.getState().room.present);
   };
 
   window.addEventListener("pagehide", () => timer !== undefined && flush());
 
   return store.subscribe(() => {
-    const room = store.getState().room;
+    const room = store.getState().room.present;
     if (room === lastRoom) return;
     lastRoom = room;
     window.clearTimeout(timer);

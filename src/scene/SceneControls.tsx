@@ -1,77 +1,99 @@
-import { FC, useCallback, useEffect, useRef } from "react";
+import { FC, useCallback, useRef } from "react";
 import { OrbitControls, TransformControls } from "@react-three/drei";
 import { useSnapshot } from "valtio";
 import { interaction, ROOM_UID } from "../store/interaction";
-import { setItemTransform, Vec3 } from "../store/roomSlice";
-import { useAppDispatch } from "../store";
+import { setTransforms, TransformUpdate } from "../store/roomSlice";
+import { selectItems, useAppDispatch, useAppSelector } from "../store";
 import { GRID_STEP, ROTATION_STEP } from "./constants";
 import { sceneRegistry } from "./placement/registry";
 import {
   canRotate,
   getYaw,
-  isValidTransform,
+  Resolved,
   resolveMove,
+  resolvePlacement,
+  resolveWallMove,
   wallSlideAxis,
 } from "./placement/rules";
+import { AttachedChild, moveAttached, transformOf } from "./placement/attach";
 
-interface LastValid {
-  position: Vec3;
-  rotationY: number;
+interface DragState {
+  start: Resolved;
+  last: Resolved;
+  children: AttachedChild[];
+  childUpdates: TransformUpdate[];
 }
 
 const SceneControls: FC = () => {
   const snap = useSnapshot(interaction);
   const dispatch = useAppDispatch();
+  const items = useAppSelector(selectItems);
 
   const uid = snap.selectedUid !== ROOM_UID ? snap.selectedUid : null;
+  const item = uid ? items.find((i) => i.uid === uid) : undefined;
   // Registry is non-reactive, but selection always happens after the item is mounted
   const entry = uid ? sceneRegistry.get(uid) : undefined;
   const object = entry?.object;
-  const rotatable = entry ? canRotate(entry.placement) : false;
-  const mode = rotatable ? snap.mode : "translate";
-  const slideAxis =
-    entry?.placement === "wall" ? wallSlideAxis(entry.footprint) : null;
+  const placement = entry?.placement;
+  const mode = placement && canRotate(placement) ? snap.mode : "translate";
+  const isTranslate = mode === "translate";
+  const slideAxis = placement === "wall" && item ? wallSlideAxis(item.rotationY) : null;
 
-  // Last accepted transform of the selected object (drag fallback)
-  const lastValid = useRef<LastValid | null>(null);
+  const drag = useRef<DragState | null>(null);
 
-  const snapshotTransform = useCallback(() => {
-    if (!object) return;
-    const { x, y, z } = object.position;
-    lastValid.current = { position: [x, y, z], rotationY: getYaw(object) };
-  }, [object]);
+  const handleMouseDown = useCallback(() => {
+    if (!uid || !object || !item) return;
+    const start: Resolved = { ...transformOf(object), supportUid: item.supportUid };
+    // Items standing on this one move rigidly with it
+    const children = items
+      .filter((i) => i.supportUid === uid)
+      .flatMap((i) => {
+        const child = sceneRegistry.get(i.uid);
+        return child ? [{ uid: i.uid, object: child.object, start: transformOf(child.object) }] : [];
+      });
+    drag.current = { start, last: start, children, childUpdates: [] };
+  }, [uid, object, item, items]);
 
-  useEffect(snapshotTransform, [snapshotTransform]);
-
-  // High-frequency: mutate the object directly, no store updates while dragging
+  // High-frequency: mutate objects directly, no store updates while dragging
   const handleObjectChange = useCallback(() => {
-    if (!uid || !object || !lastValid.current) return;
-    const last = lastValid.current;
+    const state = drag.current;
+    if (!uid || !object || !state) return;
+    const shape = sceneRegistry.get(uid);
+    if (!shape) return;
 
+    let next: Resolved = state.last;
     if (mode === "rotate") {
-      const rotationY = getYaw(object);
-      if (isValidTransform(uid, { position: last.position, rotationY })) {
-        last.rotationY = rotationY;
-      } else {
-        object.rotation.set(0, last.rotationY, 0);
-      }
-      return;
+      const rotated = resolvePlacement(
+        shape,
+        { position: state.last.position, rotationY: getYaw(object) },
+        uid
+      );
+      if (rotated) next = rotated;
+    } else {
+      const { x, y, z } = object.position;
+      next =
+        placement === "wall"
+          ? resolveWallMove(uid, [x, y, z], state.start, state.last)
+          : resolveMove(uid, [x, y, z], state.last);
     }
 
-    const { x, y, z } = object.position;
-    const resolved = resolveMove(uid, [x, y, z], last.position, last.rotationY);
-    object.position.set(...resolved);
-    last.position = resolved;
-  }, [uid, object, mode]);
+    object.position.set(...next.position);
+    object.rotation.set(0, next.rotationY, 0);
+    state.last = next;
+    state.childUpdates = moveAttached(state.children, state.start, next).map((c) => ({
+      ...c,
+      supportUid: uid,
+    }));
+  }, [uid, object, mode, placement]);
 
-  // Commit to Redux only when the drag ends
+  // Commit to Redux once, when the drag ends (one history step incl. carried items)
   const handleMouseUp = useCallback(() => {
-    if (!uid || !lastValid.current) return;
-    const { position, rotationY } = lastValid.current;
-    dispatch(setItemTransform({ uid, position, rotationY }));
+    const state = drag.current;
+    drag.current = null;
+    if (!uid || !state) return;
+    const { position, rotationY, supportUid } = state.last;
+    dispatch(setTransforms([{ uid, position, rotationY, supportUid }, ...state.childUpdates]));
   }, [dispatch, uid]);
-
-  const isTranslate = mode === "translate";
 
   return (
     <>
@@ -79,12 +101,12 @@ const SceneControls: FC = () => {
         <TransformControls
           object={object}
           mode={mode}
-          showX={isTranslate && slideAxis !== "z"}
-          showY={!isTranslate}
-          showZ={isTranslate && slideAxis !== "x"}
+          showX={isTranslate ? slideAxis !== "z" : false}
+          showY={isTranslate ? placement === "wall" : true}
+          showZ={isTranslate ? slideAxis !== "x" : false}
           translationSnap={GRID_STEP}
           rotationSnap={ROTATION_STEP}
-          onMouseDown={snapshotTransform}
+          onMouseDown={handleMouseDown}
           onObjectChange={handleObjectChange}
           onMouseUp={handleMouseUp}
         />

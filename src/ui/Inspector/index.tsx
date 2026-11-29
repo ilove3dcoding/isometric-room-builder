@@ -1,14 +1,25 @@
-import { FC } from "react";
+import { FC, Suspense } from "react";
 import { useSnapshot } from "valtio";
-import { DEFAULT_COLOR, getFurnitureDef } from "../../catalog/catalog";
+import {
+  DEFAULT_COLOR,
+  getFurnitureDef,
+  slotDefaultColor,
+  slotLabel,
+} from "../../catalog/catalog";
 import {
   removeItem,
   RoomSurface,
-  setItemTransform,
   setPartAppearance,
+  setTransforms,
   setSurfaceAppearance,
 } from "../../store/roomSlice";
-import { selectItemByUid, selectSurfaces, useAppDispatch, useAppSelector } from "../../store";
+import {
+  selectItemByUid,
+  selectItems,
+  selectSurfaces,
+  useAppDispatch,
+  useAppSelector,
+} from "../../store";
 import {
   clearSelection,
   interaction,
@@ -17,21 +28,20 @@ import {
   setGizmoMode,
 } from "../../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "../../scene/materials/bakedMaterial";
-import { canRotate, isValidTransform } from "../../scene/placement/rules";
+import { canRotate, resolveRotation } from "../../scene/placement/rules";
+import { carryChildren, wrapAngle } from "../../scene/placement/attach";
 import ColorPalette from "../ColorPalette";
+import ArtworkPicker from "../ArtworkPicker";
 import BrightnessRange from "../BrightnessRange";
 import "./index.scss";
 
-const prettify = (name: string) => name.replace(/_/g, " ");
-
-/** Normalize yaw to (-π, π] */
-const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 const Inspector: FC = () => {
   const snap = useSnapshot(interaction);
   const dispatch = useAppDispatch();
   const item = useAppSelector(selectItemByUid(snap.selectedUid));
   const surfaces = useAppSelector(selectSurfaces);
+  const items = useAppSelector(selectItems);
 
   const uid = snap.selectedUid;
   if (!uid) return null;
@@ -54,7 +64,7 @@ const Inspector: FC = () => {
     }
     const override = item!.parts[part];
     return {
-      color: override?.color ?? def!.colors?.[part] ?? DEFAULT_COLOR,
+      color: override?.color ?? slotDefaultColor(def!, part),
       brightness: override?.brightness ?? DEFAULT_BRIGHTNESS,
     };
   })();
@@ -66,15 +76,19 @@ const Inspector: FC = () => {
   };
 
   const rotatable = def ? canRotate(def.placement) : false;
-  const rotated = item
-    ? { position: item.position, rotationY: wrapAngle(item.rotationY + Math.PI / 2) }
-    : null;
-  // Cheap check (a few SAT tests); re-evaluated whenever the inspector re-renders
-  const canRotate90 = rotatable && rotated !== null && isValidTransform(uid, rotated);
+  // Cheap (a few hundred SAT tests at worst); re-evaluated whenever the inspector re-renders
+  const rotated =
+    item && rotatable
+      ? resolveRotation(uid, {
+          position: item.position,
+          rotationY: wrapAngle(item.rotationY + Math.PI / 2),
+        })
+      : null;
 
   const rotate90 = () => {
-    if (!rotated || !canRotate90) return;
-    dispatch(setItemTransform({ uid, ...rotated }));
+    if (!item || !rotated) return;
+    const children = carryChildren(items, uid, item, rotated);
+    dispatch(setTransforms([{ uid, ...rotated }, ...children]));
   };
 
   const remove = () => {
@@ -100,7 +114,7 @@ const Inspector: FC = () => {
               className={name === part ? "active" : ""}
               onClick={() => select(uid, name)}
             >
-              {prettify(name)}
+              {def ? slotLabel(def, name) : name}
             </button>
           ))}
         </div>
@@ -111,6 +125,12 @@ const Inspector: FC = () => {
         value={current.brightness}
         onChange={(brightness) => setAppearance({ brightness })}
       />
+
+      {def?.artworkFrame && item && (
+        <Suspense fallback={null}>
+          <ArtworkPicker uid={uid} choice={item.options?.artwork} />
+        </Suspense>
+      )}
 
       {!isRoom && (
         <div className="inspector-actions">
@@ -133,8 +153,8 @@ const Inspector: FC = () => {
               <button
                 type="button"
                 onClick={rotate90}
-                disabled={!canRotate90}
-                title={canRotate90 ? undefined : "Not enough space to rotate"}
+                disabled={!rotated}
+                title={rotated ? undefined : "Not enough space to rotate"}
               >
                 ⟳ 90°
               </button>

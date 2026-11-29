@@ -4,9 +4,16 @@ import type { Footprint } from "./footprint";
 
 export interface SceneEntry {
   object: Object3D;
-  /** Local XZ footprint (already shrunk by the collision margin) */
-  footprint: Footprint;
   placement: Placement;
+  /** Local XZ footprint in pivot space, shrunk by the collision margin */
+  footprint: Footprint;
+  /** Vertical extent in pivot space */
+  minY: number;
+  maxY: number;
+  /** Other items can be placed on top of it */
+  isSupport: boolean;
+  /** Surface items: the support they stand on */
+  supportUid?: string;
 }
 
 /**

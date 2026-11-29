@@ -1,15 +1,16 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { useDispatch, useSelector } from "react-redux";
-import roomReducer from "./roomSlice";
+import roomReducer, { MERGE_INTO_HISTORY } from "./roomSlice";
+import { historyFrom, undoable } from "./history";
 import { loadRoom, persistRoom } from "./persistence";
 
 const savedRoom = loadRoom();
 
 export const store = configureStore({
   reducer: {
-    room: roomReducer,
+    room: undoable(roomReducer, { merge: MERGE_INTO_HISTORY }),
   },
-  preloadedState: savedRoom ? { room: savedRoom } : undefined,
+  preloadedState: savedRoom ? { room: historyFrom(savedRoom) } : undefined,
 });
 
 persistRoom(store);
@@ -20,7 +21,10 @@ export type AppDispatch = typeof store.dispatch;
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 export const useAppSelector = useSelector.withTypes<RootState>();
 
-export const selectItems = (state: RootState) => state.room.items;
-export const selectSurfaces = (state: RootState) => state.room.surfaces;
+export const selectRoom = (state: RootState) => state.room.present;
+export const selectItems = (state: RootState) => state.room.present.items;
+export const selectSurfaces = (state: RootState) => state.room.present.surfaces;
 export const selectItemByUid = (uid: string | null) => (state: RootState) =>
-  uid ? state.room.items.find((item) => item.uid === uid) : undefined;
+  uid ? state.room.present.items.find((item) => item.uid === uid) : undefined;
+export const selectCanUndo = (state: RootState) => state.room.past.length > 0;
+export const selectCanRedo = (state: RootState) => state.room.future.length > 0;

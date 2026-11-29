@@ -13,7 +13,7 @@ const BrightnessRange: FC<BrightnessRangeProps> = ({ value, onChange }) => (
       type="range"
       value={value}
       min={0}
-      max={1.75}
+      max={2}
       step={0.01}
       onChange={(e) => onChange(parseFloat(e.target.value))}
     />
