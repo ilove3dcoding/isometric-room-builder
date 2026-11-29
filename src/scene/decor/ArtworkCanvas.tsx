@@ -3,6 +3,7 @@ import { FC, Suspense, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import type { Artwork } from "../../catalog/artworks";
 import { openingRotationY } from "./frameOpening";
+import { useTextureRef } from "./textureRefs";
 import type { ArtworkFrameLayout } from "./artworkFrame";
 
 const CANVAS_COLOR = "#efe8da";
@@ -15,7 +16,10 @@ interface ArtworkCanvasProps {
 }
 
 const ArtworkImage: FC<{ artwork: Artwork }> = ({ artwork }) => {
-  const texture = useTexture(`${import.meta.env.BASE_URL}${artwork.image}`);
+  const url = `${import.meta.env.BASE_URL}${artwork.image}`;
+  const texture = useTexture(url);
+  // Free GPU memory once no painting in the room shows this artwork
+  useTextureRef(url, texture);
   // Photos are sRGB; MeshBasicMaterial handles decoding and output encoding
   if (texture.colorSpace !== THREE.SRGBColorSpace) {
     texture.colorSpace = THREE.SRGBColorSpace;
