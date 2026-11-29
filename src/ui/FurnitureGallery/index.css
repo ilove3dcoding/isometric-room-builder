@@ -20,10 +20,6 @@
     right: -50px;
 }
 
-.tabs {
-
-}
-
 .tabs button {
     background: #fff;
     border: none;
@@ -69,4 +65,14 @@
     background: #f3ece6;
     color: #b08d74;
     font: 600 28px system-ui, sans-serif;
+}
+
+.tabs {
+    display: flex;
+}
+
+.tabs button.reset {
+    margin-left: auto;
+    margin-right: 0;
+    color: #c0395d;
 }

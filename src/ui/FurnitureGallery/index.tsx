@@ -1,8 +1,8 @@
 import { FC, useState } from "react";
 import { catalog, FurnitureCategory, FurnitureDef } from "../../catalog/catalog";
-import { addItem } from "../../store/roomSlice";
+import { addItem, resetRoom } from "../../store/roomSlice";
 import { useAppDispatch } from "../../store";
-import { select } from "../../store/interaction";
+import { clearSelection, select } from "../../store/interaction";
 import "./index.css";
 
 type Tab = "all" | FurnitureCategory;
@@ -26,6 +26,12 @@ const FurnitureGallery: FC = () => {
     select(action.payload.uid);
   };
 
+  const handleReset = () => {
+    if (!window.confirm("Reset the room to its default state?")) return;
+    clearSelection();
+    dispatch(resetRoom());
+  };
+
   return (
     <div className={`furniture-gallery ${isOpen ? "opened" : ""}`}>
       <button
@@ -45,6 +51,9 @@ const FurnitureGallery: FC = () => {
             {tab.label}
           </button>
         ))}
+        <button type="button" className="reset" onClick={handleReset}>
+          Reset room
+        </button>
       </div>
       <ul className="furniture-grid">
         {visibleItems
