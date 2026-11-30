@@ -1,3 +1,5 @@
+import { INTERIOR } from "./palette";
+
 export type FurnitureCategory = "furniture" | "decor";
 
 /**
@@ -45,23 +47,7 @@ export interface FurnitureDef {
 export const DEFAULT_COLOR = "#D2691E";
 
 /** Shared palette so the defaults look like one interior */
-const C = {
-  oak: "#c9955c",
-  walnut: "#6b4a2f",
-  white: "#f4f1ea",
-  cream: "#e9dcc3",
-  sage: "#8fa88a",
-  mustard: "#d9a441",
-  dustyBlue: "#9db4c0",
-  terracotta: "#c7714d",
-  charcoal: "#2f2f33",
-  brass: "#c9a45c",
-  leaf: "#5f8f4e",
-  darkLeaf: "#3f6b3a",
-  soil: "#4a3426",
-  pink: "#f075aa",
-  warmLight: "#fff1c1",
-} as const;
+const C = INTERIOR;
 
 const slot = (label: string, color: string, ...meshes: string[]): PartSlot => ({
   label,

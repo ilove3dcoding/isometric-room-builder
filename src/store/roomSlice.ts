@@ -1,5 +1,6 @@
 import { createSlice, nanoid, PayloadAction } from "@reduxjs/toolkit";
 import { getFurnitureDef } from "../catalog/catalog";
+import { INTERIOR } from "../catalog/palette";
 
 export type Vec3 = [number, number, number];
 
@@ -36,8 +37,8 @@ export type RoomSurface = "walls" | "floor";
 export const ROOM_SURFACES: readonly RoomSurface[] = ["walls", "floor"];
 
 export const SURFACE_DEFAULTS: Record<RoomSurface, PartAppearance> = {
-  walls: { color: "#ee7cdd" },
-  floor: { color: "#eec7fe" },
+  walls: { color: INTERIOR.fuchsia },
+  floor: { color: INTERIOR.lilac },
 };
 
 export interface RoomState {

@@ -1,5 +1,5 @@
 import { FC } from "react";
-import { colorsList } from "./colorsList";
+import { SWATCHES } from "../../catalog/palette";
 import "./index.scss";
 
 interface ColorPaletteProps {
@@ -9,7 +9,7 @@ interface ColorPaletteProps {
 
 const ColorPalette: FC<ColorPaletteProps> = ({ value, onColorSelect }) => (
   <div className="color-palette">
-    {colorsList.map((color) => (
+    {SWATCHES.map((color) => (
       <button
         type="button"
         key={color}
