@@ -150,15 +150,22 @@ const stripArtist = (title, artistName) => {
  */
 const cleanTitle = (page, artistName) => {
   const raw = meta(page.imageinfo[0], "ObjectName");
+  // Only English or Ukrainian titles are used; anything else falls back to the file name
   const label =
     raw.match(/label QS:Len,"([^"]+)"/)?.[1] ??
     raw.match(/label QS:Luk,"([^"]+)"/)?.[1] ??
-    raw.match(/title QS:P1476,\w+:"([^"]+)"/)?.[1];
+    raw.match(/title QS:P1476,(?:en|uk):"([^"]+)"/)?.[1];
+  const plain = raw.split(/\s(title|label) QS:/)[0];
+  const languagePrefix = plain.match(/^([\p{L}]+):\s*/u);
+  const allowedPrefix = /^(English|Ukrainian|Українська)$/i;
+  const fromObjectName =
+    plain && (!languagePrefix || allowedPrefix.test(languagePrefix[1]))
+      ? plain.replace(/^(English|Ukrainian|Українська):\s*/i, "")
+      : null;
   let title =
     label ??
-    (raw
-      ? raw.replace(/^(English|Ukrainian|Russian|Українська|Русский):\s*/i, "").split(/\s(title|label) QS:/)[0]
-      : page.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, ""));
+    fromObjectName ??
+    page.title.replace(/^File:/, "").replace(/\.[a-z]+$/i, "");
   title = stripArtist(
     title.replace(/_/g, " ").replace(/^\d+[A-Za-z]*\.\s*/, ""), // catalogue prefix like "0858Ha."
     artistName
