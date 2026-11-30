@@ -1,6 +1,5 @@
 // Stylized window glass: sky gradient seen through the window + two diagonal glints.
-// Colors are given in sRGB and converted to linear, so encodings_fragment can encode them back.
-// NB: the chunk is called `colorspace_fragment` from three r154 on.
+// Colors are given in sRGB and converted to linear, so colorspace_fragment can encode them back.
 uniform vec3 uSkyTop;
 uniform vec3 uSkyBottom;
 uniform float uGlint;
@@ -28,5 +27,5 @@ void main() {
     color *= mix(0.88, 1.0, smoothstep(0.0, 0.08, min(edge.x, edge.y)));
 
     gl_FragColor = vec4(color, 1.0);
-    #include <encodings_fragment>
+    #include <colorspace_fragment>
 }

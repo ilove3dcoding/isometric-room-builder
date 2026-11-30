@@ -15,9 +15,9 @@
     "artworks": "node scripts/fetch-artworks.mjs"
   },
   "devDependencies": {
-    "@react-three/drei": "^9.107.2",
-    "@types/react": "^18.3.3",
-    "@types/three": "^0.165.0",
+    "@react-three/drei": "^10.7.9",
+    "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
     "@typescript-eslint/eslint-plugin": "^7.14.1",
     "@typescript-eslint/parser": "^7.14.1",
     "@vitejs/plugin-react": "^6.3.0",
@@ -33,14 +33,12 @@
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.2.6",
-    "@types/dat.gui": "^0.7.13",
-    "@types/react-dom": "^18.3.0",
-    "lil-gui": "^0.18.1",
-    "r3f-perf": "^7.2.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-redux": "^9.1.2",
-    "three": "^0.153.0",
-    "valtio": "^2.0.0"
+    "three": "^0.187.0",
+    "valtio": "^2.0.0",
+    "@react-three/fiber": "^9.8.2"
   }
 }

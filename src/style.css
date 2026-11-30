@@ -35,3 +35,11 @@ ul, ol {
     left: 0;
     outline: none;
 } */
+
+/* drei <StatsGl> (dev only) */
+.stats-gl {
+    left: auto !important;
+    right: 0;
+    top: auto !important;
+    bottom: 0;
+}

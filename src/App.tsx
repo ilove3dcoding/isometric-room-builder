@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { Perf } from "r3f-perf";
+import { StatsGl } from "@react-three/drei";
 
 import Scene from "./scene/Scene";
 import FurnitureGallery from "./ui/FurnitureGallery";
@@ -24,7 +24,8 @@ export default function App() {
         flat // to disable toneMapping
         onPointerMissed={(e) => e.type === "click" && clearSelection()}
       >
-        <Perf position="top-left" />
+        {/* FPS / GPU stats in development only (tree-shaken from the production build) */}
+        {import.meta.env.DEV && <StatsGl className="stats-gl" />}
         <Scene />
       </Canvas>
     </>

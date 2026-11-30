@@ -25,7 +25,8 @@ const BakedMaterialImpl = shaderMaterial(
 );
 
 export const createBakedMaterial = (texture: THREE.Texture): BakedMaterial => {
-  const material = new BakedMaterialImpl() as BakedMaterial;
+  // shaderMaterial() types its uniforms loosely; the shape is guaranteed by the defaults above
+  const material = new BakedMaterialImpl() as unknown as BakedMaterial;
   material.uniforms.uTexture.value = texture;
   // Set by useBakedTexture: normalizes the bake so its typical lit value maps to 1
   material.uniforms.uExposure.value = (texture.userData.exposure as number | undefined) ?? 1;
