@@ -7,7 +7,7 @@ import { selectSurfaces, useAppSelector } from "../store";
 import { interaction, ROOM_UID, select } from "../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "./materials/bakedMaterial";
 import { Appearance, useBakedParts } from "./materials/useBakedParts";
-import { useBakedTexture } from "./useBakedTexture";
+import { bakeExposureOf, useBakedTexture } from "./useBakedTexture";
 import { CLICK_TOLERANCE, ROOM_MODEL, ROOM_TEXTURE } from "./constants";
 
 const FALLBACK_COLOR = "#ffffff";
@@ -30,6 +30,7 @@ const Room: FC = () => {
 
   const { materials, hovered, onPointerOver, onPointerOut } = useBakedParts(
     texture,
+    bakeExposureOf(ROOM_TEXTURE),
     ROOM_SURFACES,
     appearance
   );

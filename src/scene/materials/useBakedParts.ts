@@ -23,6 +23,7 @@ export const partKeyOf = (object: THREE.Object3D): string =>
  */
 export const useBakedParts = (
   texture: THREE.Texture,
+  exposure: number,
   partNames: readonly string[],
   appearance: Record<string, Appearance>
 ) => {
@@ -31,17 +32,17 @@ export const useBakedParts = (
   const materials = useMemo(() => {
     const map = new Map<string, BakedMaterial>();
     partNames.forEach((name) => {
-      if (!map.has(name)) map.set(name, createBakedMaterial(texture));
+      if (!map.has(name)) map.set(name, createBakedMaterial(texture, exposure));
     });
     return map;
     // partsKey stands in for partNames (array identity is irrelevant)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [texture, partsKey]);
+  }, [texture, exposure, partsKey]);
 
   useEffect(() => () => materials.forEach((material) => material.dispose()), [materials]);
 
+  // Latest appearance for event handlers; updated in the layout effect below, not during render
   const appearanceRef = useRef(appearance);
-  appearanceRef.current = appearance;
   const hoveredRef = useRef<string | null>(null);
   const [hovered, setHovered] = useState(false);
 
@@ -58,6 +59,7 @@ export const useBakedParts = (
   );
 
   useLayoutEffect(() => {
+    appearanceRef.current = appearance;
     materials.forEach((_, name) => apply(name));
   }, [materials, appearance, apply]);
 

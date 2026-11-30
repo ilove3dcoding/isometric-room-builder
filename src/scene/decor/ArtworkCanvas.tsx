@@ -15,17 +15,18 @@ interface ArtworkCanvasProps {
   slot: string;
 }
 
+/** Photos are sRGB; MeshBasicMaterial handles decoding and output encoding */
+const configurePhoto = (texture: THREE.Texture) => {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+};
+
 const ArtworkImage: FC<{ artwork: Artwork }> = ({ artwork }) => {
   const url = `${import.meta.env.BASE_URL}${artwork.image}`;
-  const texture = useTexture(url);
+  const texture = useTexture(url, configurePhoto);
   // Free GPU memory once no painting in the room shows this artwork
   useTextureRef(url, texture);
-  // Photos are sRGB; MeshBasicMaterial handles decoding and output encoding
-  if (texture.colorSpace !== THREE.SRGBColorSpace) {
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-  }
   return <meshBasicMaterial map={texture} toneMapped={false} />;
 };
 

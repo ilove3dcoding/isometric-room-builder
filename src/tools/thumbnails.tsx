@@ -11,7 +11,7 @@ import { useGLTF } from "@react-three/drei";
 import { catalog, FurnitureDef, getFurnitureDef, slotDefaultColor, slotOfMesh } from "../catalog/catalog";
 import { createBakedMaterial, DEFAULT_BRIGHTNESS } from "../scene/materials/bakedMaterial";
 import { getModelLayout, meshesBox, boxInPivotSpace } from "../scene/models/layout";
-import { useBakedTexture } from "../scene/useBakedTexture";
+import { bakeExposureOf, useBakedTexture } from "../scene/useBakedTexture";
 import WindowGlass from "../scene/decor/WindowGlass";
 import ArtworkCanvas from "../scene/decor/ArtworkCanvas";
 import { fitArtwork } from "../scene/decor/artworkFrame";
@@ -55,7 +55,7 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   const materials = useMemo(
     () =>
       meshes.map((mesh) => {
-        const material = createBakedMaterial(texture);
+        const material = createBakedMaterial(texture, bakeExposureOf(FURNITURE_TEXTURE));
         material.uniforms.uColor.value.set(slotDefaultColor(def, slotOfMesh(def, mesh.name)));
         material.uniforms.uBrightness.value = DEFAULT_BRIGHTNESS;
         return material;

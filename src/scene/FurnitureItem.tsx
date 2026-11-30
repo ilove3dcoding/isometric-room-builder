@@ -15,7 +15,7 @@ import {
 } from "../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "./materials/bakedMaterial";
 import { Appearance, partKeyOf, useBakedParts } from "./materials/useBakedParts";
-import { useBakedTexture } from "./useBakedTexture";
+import { bakeExposureOf, useBakedTexture } from "./useBakedTexture";
 import { CLICK_TOLERANCE, FURNITURE_TEXTURE } from "./constants";
 import ItemShadow from "./ItemShadow";
 import {
@@ -125,6 +125,7 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
 
   const { materials, hovered, onPointerOver, onPointerOut } = useBakedParts(
     texture,
+    bakeExposureOf(FURNITURE_TEXTURE),
     slotIds,
     appearance
   );
