@@ -21,19 +21,26 @@ const Toolbar: FC = () => {
 
   return (
     <div className="toolbar" role="toolbar" aria-label="History">
-      <button type="button" onClick={() => dispatch(undo())} disabled={!canUndo} title={`Undo (${mod}Z)`}>
-        ↶ Undo
+      <button
+        type="button"
+        onClick={() => dispatch(undo())}
+        disabled={!canUndo}
+        title={`Undo (${mod}Z)`}
+        aria-label="Undo"
+      >
+        ↶ <span className="toolbar-label">Undo</span>
       </button>
       <button
         type="button"
         onClick={() => dispatch(redo())}
         disabled={!canRedo}
         title={`Redo (${mod}${isMac ? "⇧Z" : "Y"})`}
+        aria-label="Redo"
       >
-        ↷ Redo
+        ↷ <span className="toolbar-label">Redo</span>
       </button>
-      <button type="button" className="danger" onClick={handleReset}>
-        Reset room
+      <button type="button" className="danger" onClick={handleReset} title="Reset room">
+        Reset<span className="toolbar-label"> room</span>
       </button>
     </div>
   );

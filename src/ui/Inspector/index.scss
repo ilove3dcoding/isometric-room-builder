@@ -74,3 +74,18 @@
         }
     }
 }
+
+/* Phones: bottom sheet, so the room stays visible above it */
+@media (max-width: 640px) {
+    .inspector {
+        top: auto;
+        right: 8px;
+        bottom: 8px;
+        left: 8px;
+        width: auto;
+        max-height: 45vh;
+        padding: 12px;
+        gap: 10px;
+        border-radius: 16px;
+    }
+}

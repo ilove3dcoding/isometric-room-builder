@@ -1,4 +1,4 @@
-import { FC, useState } from "react";
+import { FC, useEffect, useId, useState } from "react";
 import {
   catalog,
   FurnitureCategory,
@@ -8,7 +8,7 @@ import {
 import { addItem } from "../../store/roomSlice";
 import { useAppDispatch } from "../../store";
 import { select } from "../../store/interaction";
-import "./index.css";
+import "./index.scss";
 
 type Tab = "all" | FurnitureCategory;
 
@@ -20,45 +20,86 @@ const TABS: { id: Tab; label: string }[] = [
 
 const visibleItems = catalog.filter((def) => !def.hidden);
 
+/** On phones the panel covers the room: close it after adding so the new item is visible */
+const isCompactScreen = () => window.matchMedia("(max-width: 640px)").matches;
+
+const SofaIcon: FC = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+    <path
+      d="M5 10V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM5 17v2M19 17v2"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 const FurnitureGallery: FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("all");
   const dispatch = useAppDispatch();
+  const panelId = useId();
+
+  // Escape closes the panel (the global shortcut then also clears the selection)
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && setIsOpen(false);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
 
   const handleAdd = (def: FurnitureDef) => {
     const action = addItem(def.id);
     dispatch(action);
     select(action.payload.uid);
+    if (isCompactScreen()) setIsOpen(false);
   };
 
   return (
-    <div className={`furniture-gallery ${isOpen ? "opened" : ""}`}>
+    <>
       <button
         type="button"
-        className="furniture-toggle"
-        aria-label="Toggle furniture gallery"
+        className={`furniture-toggle${isOpen ? " active" : ""}`}
+        aria-expanded={isOpen}
+        aria-controls={panelId}
         onClick={() => setIsOpen(!isOpen)}
-      />
-      <div className="tabs">
-        {TABS.map((tab) => (
-          <button
-            type="button"
-            key={tab.id}
-            className={activeTab === tab.id ? "active" : ""}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-      <ul className="furniture-grid">
-        {visibleItems
-          .filter((def) => activeTab === "all" || def.category === activeTab)
-          .map((def) => (
-            <FurnitureTile key={def.id} def={def} onClick={() => handleAdd(def)} />
+      >
+        <SofaIcon />
+        <span className="furniture-toggle-label">Furniture</span>
+      </button>
+
+      <section
+        id={panelId}
+        className={`furniture-gallery${isOpen ? " opened" : ""}`}
+        aria-label="Furniture gallery"
+        aria-hidden={!isOpen}
+        inert={!isOpen}
+      >
+        <div className="tabs" role="tablist">
+          {TABS.map((tab) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              key={tab.id}
+              className={activeTab === tab.id ? "active" : ""}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
           ))}
-      </ul>
-    </div>
+        </div>
+        <ul className="furniture-grid">
+          {visibleItems
+            .filter((def) => activeTab === "all" || def.category === activeTab)
+            .map((def) => (
+              <FurnitureTile key={def.id} def={def} onClick={() => handleAdd(def)} />
+            ))}
+        </ul>
+      </section>
+    </>
   );
 };
 
@@ -69,18 +110,20 @@ const FurnitureTile: FC<{ def: FurnitureDef; onClick: () => void }> = ({
   const [broken, setBroken] = useState(false);
 
   return (
-    <li className="furniture-tile" onClick={onClick}>
-      {broken ? (
-        <div className="furniture-tile-placeholder">{def.label[0]}</div>
-      ) : (
-        <img
-          src={`${import.meta.env.BASE_URL}${thumbnailOf(def)}`}
-          alt={def.label}
-          loading="lazy"
-          onError={() => setBroken(true)}
-        />
-      )}
-      <h3>{def.label}</h3>
+    <li>
+      <button type="button" className="furniture-tile" onClick={onClick} title={`Add ${def.label}`}>
+        {broken ? (
+          <span className="furniture-tile-placeholder">{def.label[0]}</span>
+        ) : (
+          <img
+            src={`${import.meta.env.BASE_URL}${thumbnailOf(def)}`}
+            alt=""
+            loading="lazy"
+            onError={() => setBroken(true)}
+          />
+        )}
+        <span className="furniture-tile-label">{def.label}</span>
+      </button>
     </li>
   );
 };

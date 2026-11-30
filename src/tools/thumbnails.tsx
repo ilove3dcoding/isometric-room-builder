@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { FC, Suspense, useEffect, useLayoutEffect, useMemo } from "react";
 import ReactDOM from "react-dom/client";
 import { Canvas, useThree } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import { catalog, FurnitureDef, getFurnitureDef, slotDefaultColor, slotOfMesh } from "../catalog/catalog";
 import { createBakedMaterial, DEFAULT_BRIGHTNESS } from "../scene/materials/bakedMaterial";
 import { getModelLayout, meshesBox, boxInPivotSpace } from "../scene/models/layout";
@@ -15,6 +15,7 @@ import { bakeExposureOf, useBakedTexture } from "../scene/useBakedTexture";
 import WindowGlass from "../scene/decor/WindowGlass";
 import ArtworkCanvas from "../scene/decor/ArtworkCanvas";
 import { fitArtwork } from "../scene/decor/artworkFrame";
+import { resolveArtwork, useArtworkManifest } from "../catalog/artworks";
 import { FURNITURE_TEXTURE } from "../scene/constants";
 
 declare global {
@@ -32,6 +33,15 @@ const MARGIN = 1.12;
 const isMesh = (object: THREE.Object3D): object is THREE.Mesh =>
   (object as THREE.Mesh).isMesh === true;
 
+/**
+ * Suspends the surrounding boundary until the artwork image is loaded, so the "ready" signal
+ * (an effect in Model, which only runs after the whole subtree commits) never fires on a blank canvas.
+ */
+const ArtworkPreload: FC<{ url: string }> = ({ url }) => {
+  useTexture(url);
+  return null;
+};
+
 const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   const gltf = useGLTF(def.model);
   const texture = useBakedTexture(FURNITURE_TEXTURE);
@@ -42,10 +52,12 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   const meshes = useMemo(() => gltf.scene.children.filter(isMesh), [gltf]);
   const glassFrame = meshes.find((m) => m.name === def.glassFrame);
   const artworkFrame = meshes.find((m) => m.name === def.artworkFrame);
-  // Gallery thumbnails show an empty canvas (artworks are downloaded separately)
+  // Paintings show the default (first) artwork, exactly as when added to the room
+  const manifest = useArtworkManifest();
+  const artwork = artworkFrame ? resolveArtwork(manifest, undefined) : null;
   const artworkFit = useMemo(
-    () => (artworkFrame ? fitArtwork(artworkFrame, null) : null),
-    [artworkFrame]
+    () => (artworkFrame ? fitArtwork(artworkFrame, artwork) : null),
+    [artworkFrame, artwork]
   );
   const layout = useMemo(
     () => getModelLayout(gltf.scene, meshes, def.placement),
@@ -127,7 +139,8 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
         />
       ))}
       {glassFrame && <WindowGlass frame={glassFrame} slot="" />}
-      {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={null} slot="" />}
+      {artwork && <ArtworkPreload url={`${import.meta.env.BASE_URL}${artwork.image}`} />}
+      {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={artwork} slot="" />}
     </group>
   );
 };

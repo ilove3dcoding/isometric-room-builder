@@ -1,0 +1,162 @@
+$panel-shadow: 0 6px 24px #0000001f;
+$compact: 640px;
+
+.furniture-toggle,
+.furniture-gallery {
+    font-family: system-ui, sans-serif;
+    color: #222;
+}
+
+.furniture-toggle {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px 0 12px;
+    border: none;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: $panel-shadow;
+    font: 500 14px system-ui, sans-serif;
+    color: #222;
+    cursor: pointer;
+
+    &:hover {
+        background: #f6f6f6;
+    }
+
+    &.active {
+        background: #222;
+        color: #fff;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #222;
+        outline-offset: 2px;
+    }
+
+    @media (max-width: $compact) {
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+
+        .furniture-toggle-label {
+            display: none;
+        }
+    }
+}
+
+.furniture-gallery {
+    position: absolute;
+    top: 68px;
+    left: 16px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 32px));
+    max-height: calc(100vh - 84px);
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: $panel-shadow;
+    overflow: hidden;
+    transform: translateX(calc(-100% - 24px));
+    visibility: hidden;
+    transition:
+        transform 250ms ease,
+        visibility 0s 250ms;
+
+    &.opened {
+        transform: none;
+        visibility: visible;
+        transition: transform 250ms ease;
+    }
+
+    button {
+        font: inherit;
+        cursor: pointer;
+    }
+
+    @media (max-width: $compact) {
+        max-height: calc(100vh - 84px - 16px);
+    }
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    padding: 12px 12px 0;
+
+    button {
+        padding: 6px 12px;
+        border: 1px solid #e3e3e3;
+        border-radius: 999px;
+        background: #f6f6f6;
+        font-size: 13px;
+
+        &.active {
+            background: #222;
+            border-color: #222;
+            color: #fff;
+        }
+    }
+}
+
+.furniture-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 12px;
+    overflow: auto;
+}
+
+.furniture-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    color: inherit;
+
+    img,
+    .furniture-tile-placeholder {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        padding: 8px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        background: #f3ece6;
+        object-fit: contain;
+        transition: background 150ms ease;
+    }
+
+    .furniture-tile-placeholder {
+        display: grid;
+        place-items: center;
+        color: #b08d74;
+        font: 600 28px system-ui, sans-serif;
+    }
+
+    &:hover img,
+    &:hover .furniture-tile-placeholder {
+        background: #eadfd4;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #222;
+        outline-offset: 2px;
+        border-radius: 8px;
+    }
+}
+
+.furniture-tile-label {
+    font-size: 13px;
+    font-weight: 500;
+}

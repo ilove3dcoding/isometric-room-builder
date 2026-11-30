@@ -19,6 +19,7 @@
         background: transparent;
         color: #222;
         font: inherit;
+        white-space: nowrap;
         cursor: pointer;
 
         &:hover:not(:disabled) {
@@ -33,5 +34,12 @@
         &.danger {
             color: #c0395d;
         }
+    }
+}
+
+/* Phones: icons only for undo / redo, short reset label */
+@media (max-width: 480px) {
+    .toolbar-label {
+        display: none;
     }
 }
