@@ -10,11 +10,11 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { catalog, FurnitureDef, getFurnitureDef, slotDefaultColor, slotOfMesh } from "../catalog/catalog";
 import { createBakedMaterial, DEFAULT_BRIGHTNESS } from "../scene/materials/bakedMaterial";
-import { getModelLayout, meshesBox, boxInPivotSpace } from "../scene/models/layout";
+import { computeModelLayout, getModelLayout, meshesBox, boxInPivotSpace } from "../scene/models/layout";
 import { bakeExposureOf, useBakedTexture } from "../scene/useBakedTexture";
 import WindowGlass from "../scene/decor/WindowGlass";
 import ArtworkCanvas from "../scene/decor/ArtworkCanvas";
-import { fitArtwork } from "../scene/decor/artworkFrame";
+import { fitArtwork, fittedFrameGeometry } from "../scene/decor/artworkFrame";
 import { resolveArtwork, useArtworkManifest } from "../catalog/artworks";
 import { FURNITURE_TEXTURE } from "../scene/constants";
 
@@ -29,6 +29,11 @@ declare global {
 /** Same viewing direction as the builder camera (position [10, 5, 10]) */
 const VIEW_DIRECTION = new THREE.Vector3(10, 5, 10).normalize();
 const MARGIN = 1.12;
+/**
+ * Wall items are shown at a typical hanging height: window glass picks the shared landscape
+ * by world height, so at y ≈ 0 it would show only the field.
+ */
+const WALL_LIFT = 1.35;
 
 const isMesh = (object: THREE.Object3D): object is THREE.Mesh =>
   (object as THREE.Mesh).isMesh === true;
@@ -59,9 +64,25 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
     () => (artworkFrame ? fitArtwork(artworkFrame, artwork) : null),
     [artworkFrame, artwork]
   );
+  // The frame adapts to the artwork's aspect ratio, exactly as in the room
+  const fittedGeometry = useMemo(
+    () => (artworkFrame && artworkFit ? fittedFrameGeometry(artworkFrame, artworkFit) : null),
+    [artworkFrame, artworkFit]
+  );
+  useEffect(() => () => fittedGeometry?.dispose(), [fittedGeometry]);
+  /** Meshes as rendered: the resized frame replaces the original one (for layout and framing) */
+  const shownMeshes = useMemo(() => {
+    if (!fittedGeometry || !artworkFrame) return meshes;
+    const resized = artworkFrame.clone();
+    resized.geometry = fittedGeometry;
+    return meshes.map((m) => (m === artworkFrame ? resized : m));
+  }, [meshes, artworkFrame, fittedGeometry]);
   const layout = useMemo(
-    () => getModelLayout(gltf.scene, meshes, def.placement),
-    [gltf, meshes, def.placement]
+    () =>
+      shownMeshes === meshes
+        ? getModelLayout(gltf.scene, meshes, def.placement)
+        : computeModelLayout(shownMeshes, def.placement),
+    [gltf, meshes, shownMeshes, def.placement]
   );
 
   const materials = useMemo(
@@ -76,11 +97,14 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   );
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
 
+  const lift = def.placement === "wall" ? WALL_LIFT : 0;
+
   // Frame the model: fit its projected bounding box into the square viewport
   useLayoutEffect(() => {
     // Stop R3F from resetting the frustum on resize
     Object.assign(camera, { manual: true });
-    const box = boxInPivotSpace(meshesBox(meshes), layout.inner);
+    const box = boxInPivotSpace(meshesBox(shownMeshes), layout.inner);
+    box.translate(new THREE.Vector3(0, lift, 0));
     const center = box.getCenter(new THREE.Vector3());
     camera.position.copy(center).addScaledVector(VIEW_DIRECTION, 10);
     camera.lookAt(center);
@@ -112,7 +136,7 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
     camera.zoom = 1;
     camera.updateProjectionMatrix();
     invalidate();
-  }, [camera, meshes, layout, size, invalidate]);
+  }, [camera, shownMeshes, layout, lift, size, invalidate]);
 
   // Signal the capture script after the framed scene has been drawn twice
   useEffect(() => {
@@ -127,20 +151,22 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   }, []);
 
   return (
-    <group position={layout.inner.position} rotation-y={layout.inner.rotationY}>
-      {meshes.map((mesh, index) => (
-        <mesh
-          key={mesh.uuid}
-          geometry={mesh.geometry}
-          material={materials[index]}
-          position={mesh.position}
-          quaternion={mesh.quaternion}
-          scale={mesh.scale}
-        />
-      ))}
-      {glassFrame && <WindowGlass frame={glassFrame} slot="" />}
-      {artwork && <ArtworkPreload url={`${import.meta.env.BASE_URL}${artwork.image}`} />}
-      {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={artwork} slot="" />}
+    <group position-y={lift}>
+      <group position={layout.inner.position} rotation-y={layout.inner.rotationY}>
+        {shownMeshes.map((mesh, index) => (
+          <mesh
+            key={mesh.uuid}
+            geometry={mesh.geometry}
+            material={materials[index]}
+            position={mesh.position}
+            quaternion={mesh.quaternion}
+            scale={mesh.scale}
+          />
+        ))}
+        {glassFrame && <WindowGlass frame={glassFrame} slot="" />}
+        {artwork && <ArtworkPreload url={`${import.meta.env.BASE_URL}${artwork.image}`} />}
+        {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={artwork} slot="" />}
+      </group>
     </group>
   );
 };
