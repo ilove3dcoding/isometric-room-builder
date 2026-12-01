@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FC, useEffect, useMemo } from "react";
-import vertexShader from "../../shaders/room/vertex.glsl";
+import { useFrame } from "@react-three/fiber";
+import vertexShader from "../../shaders/glass/vertex.glsl";
 import fragmentShader from "../../shaders/glass/fragment.glsl";
 import { computeFrameOpening, openingRotationY } from "./frameOpening";
 
@@ -9,9 +10,7 @@ const glassMaterial = new THREE.ShaderMaterial({
   vertexShader,
   fragmentShader,
   uniforms: {
-    uSkyTop: { value: new THREE.Vector3(0.64, 0.83, 0.95) }, // sRGB
-    uSkyBottom: { value: new THREE.Vector3(0.9, 0.96, 0.99) },
-    uGlint: { value: 1 },
+    uTime: { value: 0 },
   },
 });
 
@@ -22,7 +21,7 @@ interface WindowGlassProps {
   slot: string;
 }
 
-/** Stylized pane generated inside the frame opening (the model has no glass mesh) */
+/** Pane with a procedural outdoor view, generated inside the frame opening (the model has no glass mesh) */
 const WindowGlass: FC<WindowGlassProps> = ({ frame, slot }) => {
   const opening = useMemo(() => computeFrameOpening(frame), [frame]);
   const geometry = useMemo(
@@ -30,6 +29,10 @@ const WindowGlass: FC<WindowGlassProps> = ({ frame, slot }) => {
     [opening]
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
+  // Drifting clouds; every pane writes the same value, so several windows stay in sync
+  useFrame(({ clock }) => {
+    glassMaterial.uniforms.uTime.value = clock.elapsedTime;
+  });
 
   return (
     <mesh
