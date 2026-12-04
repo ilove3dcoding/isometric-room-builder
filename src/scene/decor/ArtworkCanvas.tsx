@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { FC, Suspense, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
-import type { Artwork } from "../../catalog/artworks";
+import type { CanvasImage } from "../../catalog/artworks";
 import { openingRotationY } from "./frameOpening";
 import { useTextureRef } from "./textureRefs";
 import type { ArtworkFrameLayout } from "./artworkFrame";
@@ -10,7 +10,8 @@ const CANVAS_COLOR = "#efe8da";
 
 interface ArtworkCanvasProps {
   fit: ArtworkFrameLayout;
-  artwork: Artwork | null;
+  /** Preset artwork or uploaded photo; null = blank canvas */
+  image: CanvasImage | null;
   /** Slot of the frame, so hovering / clicking the canvas acts on the frame */
   slot: string;
 }
@@ -22,8 +23,7 @@ const configurePhoto = (texture: THREE.Texture) => {
   texture.needsUpdate = true;
 };
 
-const ArtworkImage: FC<{ artwork: Artwork }> = ({ artwork }) => {
-  const url = `${import.meta.env.BASE_URL}${artwork.image}`;
+const ArtworkImage: FC<{ url: string }> = ({ url }) => {
   const texture = useTexture(url, configurePhoto);
   // Free GPU memory once no painting in the room shows this artwork
   useTextureRef(url, texture);
@@ -31,8 +31,20 @@ const ArtworkImage: FC<{ artwork: Artwork }> = ({ artwork }) => {
 };
 
 /** Canvas plane inside the frame opening, showing the artwork (or a blank canvas) */
-const ArtworkCanvas: FC<ArtworkCanvasProps> = ({ fit, artwork, slot }) => {
-  const geometry = useMemo(() => new THREE.PlaneGeometry(fit.width, fit.height), [fit]);
+const ArtworkCanvas: FC<ArtworkCanvasProps> = ({ fit, image, slot }) => {
+  const geometry = useMemo(() => {
+    const plane = new THREE.PlaneGeometry(fit.width, fit.height);
+    // Image beyond the frame's proportion limits: show its centre part (UVs only — the
+    // texture is shared with other paintings and photo frames)
+    const [cropU, cropV] = fit.crop;
+    if (cropU < 1 || cropV < 1) {
+      const uv = plane.getAttribute("uv");
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * cropU, 0.5 + (uv.getY(i) - 0.5) * cropV);
+      }
+    }
+    return plane;
+  }, [fit]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   const blank = <meshBasicMaterial color={CANVAS_COLOR} toneMapped={false} />;
@@ -45,9 +57,9 @@ const ArtworkCanvas: FC<ArtworkCanvasProps> = ({ fit, artwork, slot }) => {
       position={fit.opening.center}
       rotation-y={openingRotationY(fit.opening)}
     >
-      {artwork ? (
+      {image ? (
         <Suspense fallback={blank}>
-          <ArtworkImage artwork={artwork} />
+          <ArtworkImage url={image.url} />
         </Suspense>
       ) : (
         blank

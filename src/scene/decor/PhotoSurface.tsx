@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { FC, ReactElement, Suspense, useEffect, useMemo, useState } from "react";
+import { FC, ReactElement, Suspense, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import { resolvePhotoPreset, useArtworkManifest } from "../../catalog/artworks";
-import { isUploadChoice, photoUrl } from "../../store/photoStore";
+import { isUploadChoice } from "../../store/photoStore";
+import { usePhotoInfo } from "./usePhotoInfo";
 import { useTextureRef } from "./textureRefs";
 import { photoGeometry } from "./photoGeometry";
 
@@ -54,18 +55,9 @@ const PhotoImage: FC<{ mesh: THREE.Mesh; slot: string; url: string }> = ({ mesh,
 /** Uploaded images come from IndexedDB asynchronously; presets are plain static files */
 const usePhotoUrl = (choice: string | undefined): string | null => {
   const manifest = useArtworkManifest();
-  const [upload, setUpload] = useState<{ choice: string; url: string | null } | null>(null);
+  const upload = usePhotoInfo(choice);
 
-  useEffect(() => {
-    if (!isUploadChoice(choice)) return;
-    let alive = true;
-    photoUrl(choice).then((url) => alive && setUpload({ choice, url }));
-    return () => {
-      alive = false;
-    };
-  }, [choice]);
-
-  if (isUploadChoice(choice)) return upload?.choice === choice ? upload.url : null;
+  if (isUploadChoice(choice)) return upload?.url ?? null;
   const artwork = resolvePhotoPreset(manifest, choice);
   return artwork ? `${import.meta.env.BASE_URL}${artwork.image}` : null;
 };

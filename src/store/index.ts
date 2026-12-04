@@ -16,7 +16,10 @@ export const store = configureStore({
 
 persistRoom(store);
 // Uploaded photos no frame uses any more (deleted frames, replaced photos)
-void prunePhotos((savedRoom?.items ?? []).map((item) => item.options?.photo ?? ""));
+// Photo frames and paintings share the uploaded photos
+void prunePhotos(
+  (savedRoom?.items ?? []).flatMap((item) => [item.options?.photo ?? "", item.options?.artwork ?? ""])
+);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

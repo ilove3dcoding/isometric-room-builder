@@ -169,7 +169,7 @@ const Inspector: FC = () => {
 
       {def?.artworkFrame && item && (
         <Suspense fallback={null}>
-          <ArtworkPicker uid={uid} choice={item.options?.artwork} />
+          <ArtworkPicker uid={uid} choice={item.options?.artwork} allowUpload />
         </Suspense>
       )}
 

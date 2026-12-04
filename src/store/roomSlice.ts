@@ -136,6 +136,16 @@ export const roomSlice = createSlice({
       if (!item || item.options?.[key] === value) return;
       item.options = { ...item.options, [key]: value };
     },
+    /** A deleted library photo: frames and paintings showing it go back to their default */
+    forgetPhoto(state, action: PayloadAction<string>) {
+      state.items.forEach((item) => {
+        if (!item.options) return;
+        const kept = Object.entries(item.options).filter(([, value]) => value !== action.payload);
+        if (kept.length === Object.keys(item.options).length) return;
+        if (kept.length) item.options = Object.fromEntries(kept);
+        else delete item.options;
+      });
+    },
     setSurfaceAppearance: {
       reducer(state, action: PayloadAction<{ surface: RoomSurface } & PartAppearance>) {
         const { surface, ...appearance } = action.payload;
@@ -162,6 +172,7 @@ export const {
   setTransforms,
   setPartAppearance,
   setItemOption,
+  forgetPhoto,
   setSurfaceAppearance,
   setBackground,
 } = roomSlice.actions;

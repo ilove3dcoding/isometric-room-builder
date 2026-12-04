@@ -27,6 +27,20 @@ export interface ArtworkManifest {
   items: Artwork[];
 }
 
+/** Picture on a painting's canvas: a preset artwork or an uploaded photo */
+export interface CanvasImage {
+  url: string;
+  /** Pixel size — only the aspect ratio is used (the frame adapts to it) */
+  width: number;
+  height: number;
+}
+
+export const artworkImage = (artwork: Artwork): CanvasImage => ({
+  url: `${import.meta.env.BASE_URL}${artwork.image}`,
+  width: artwork.width,
+  height: artwork.height,
+});
+
 /** Stored in PlacedItem.options.artwork to show an empty canvas */
 export const NO_ARTWORK = "none";
 

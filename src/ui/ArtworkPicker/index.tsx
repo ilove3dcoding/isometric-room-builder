@@ -1,13 +1,22 @@
 import { ChangeEvent, FC, useEffect, useState } from "react";
+import { usePhotoInfo } from "../../scene/decor/usePhotoInfo";
 import {
   NO_ARTWORK,
   resolveArtwork,
   resolvePhotoPreset,
   useArtworkManifest,
 } from "../../catalog/artworks";
-import { setItemOption } from "../../store/roomSlice";
+import { forgetPhoto, setItemOption } from "../../store/roomSlice";
 import { useAppDispatch } from "../../store";
-import { isUploadChoice, photoUrl, savePhoto } from "../../store/photoStore";
+import {
+  deletePhoto,
+  isUploadChoice,
+  listPhotos,
+  PAINTING_MAX_SIZE,
+  PHOTO_MAX_SIZE,
+  savePhoto,
+  subscribePhotos,
+} from "../../store/photoStore";
 import { showNotice } from "../../store/interaction";
 import "./index.scss";
 
@@ -17,22 +26,60 @@ interface ArtworkPickerProps {
   /** Item option the choice is stored in */
   optionKey?: "artwork" | "photo";
   title?: string;
-  /** Photo frames: the user's own picture (kept in IndexedDB, see store/photoStore) */
+  /** The user's own pictures (kept in IndexedDB, see store/photoStore) */
   allowUpload?: boolean;
 }
 
-/** Thumbnail of the uploaded photo currently in the frame */
-const useUploadPreview = (choice: string | undefined) => {
-  const [preview, setPreview] = useState<{ choice: string; url: string | null } | null>(null);
+/** Uploaded photos (shared by photo frames and paintings), newest first */
+const usePhotoLibrary = (enabled: boolean) => {
+  const [photos, setPhotos] = useState<string[]>([]);
   useEffect(() => {
-    if (!isUploadChoice(choice)) return;
+    if (!enabled) return;
     let alive = true;
-    photoUrl(choice).then((url) => alive && setPreview({ choice, url }));
+    const refresh = () => void listPhotos().then((list) => alive && setPhotos(list.reverse()));
+    refresh();
+    const unsubscribe = subscribePhotos(refresh);
     return () => {
       alive = false;
+      unsubscribe();
     };
-  }, [choice]);
-  return isUploadChoice(choice) && preview?.choice === choice ? preview.url : null;
+  }, [enabled]);
+  return photos;
+};
+
+interface UploadedTileProps {
+  choice: string;
+  active: boolean;
+  onPick: () => void;
+  onDelete: () => void;
+}
+
+const UploadedTile: FC<UploadedTileProps> = ({ choice, active, onPick, onDelete }) => {
+  const info = usePhotoInfo(choice);
+  if (!info) return null;
+  return (
+    <div className="artwork-tile-wrap">
+      <button
+        type="button"
+        className={`artwork-tile${active ? " active" : ""}`}
+        onClick={onPick}
+        title="Your photo"
+      >
+        <img src={info.url} alt="Your photo" />
+      </button>
+      <button
+        type="button"
+        className="artwork-tile-delete"
+        onClick={onDelete}
+        title="Delete photo"
+        aria-label="Delete photo"
+      >
+        <svg id="icon-close" viewBox="0 0 20 20">
+          <path d="M10 8.586l-7.071-7.071-1.414 1.414 7.071 7.071-7.071 7.071 1.414 1.414 7.071-7.071 7.071 7.071 1.414-1.414-7.071-7.071 7.071-7.071-1.414-1.414-7.071 7.071z"></path>
+        </svg>
+      </button>
+    </div>
+  );
 };
 
 /** Artwork (painting) or photo (photo frame) choice. Suspends until the manifest is loaded. */
@@ -48,7 +95,7 @@ const ArtworkPicker: FC<ArtworkPickerProps> = ({
   const uploaded = isUploadChoice(choice);
   const resolve = optionKey === "photo" ? resolvePhotoPreset : resolveArtwork;
   const current = uploaded ? null : resolve(manifest, choice);
-  const uploadPreview = useUploadPreview(choice);
+  const library = usePhotoLibrary(allowUpload);
   const [busy, setBusy] = useState(false);
   const choose = (value: string) => dispatch(setItemOption({ uid, key: optionKey, value }));
   const base = import.meta.env.BASE_URL;
@@ -59,7 +106,8 @@ const ArtworkPicker: FC<ArtworkPickerProps> = ({
     if (!file) return;
     setBusy(true);
     try {
-      choose(await savePhoto(file));
+      // Paintings are big on the wall: keep more pixels than for a small photo frame
+      choose(await savePhoto(file, optionKey === "artwork" ? PAINTING_MAX_SIZE : PHOTO_MAX_SIZE));
     } catch {
       showNotice("Could not read this image — try a JPEG or PNG");
     } finally {
@@ -80,14 +128,25 @@ const ArtworkPicker: FC<ArtworkPickerProps> = ({
       <h3>{title}</h3>
       <div className="artwork-grid">
         {allowUpload && (
-          <label
-            className={`artwork-tile upload${uploaded ? " active" : ""}${busy ? " busy" : ""}`}
-            title="Upload your photo"
-          >
-            {uploadPreview ? <img src={uploadPreview} alt="Your photo" /> : <span>Upload</span>}
+          <label className={`artwork-tile upload${busy ? " busy" : ""}`} title="Upload your photo">
+            <span>+ Upload</span>
             <input type="file" accept="image/*" onChange={upload} disabled={busy} />
           </label>
         )}
+        {library.map((photo) => (
+          <UploadedTile
+            key={photo}
+            choice={photo}
+            active={photo === choice}
+            onPick={() => choose(photo)}
+            onDelete={() => {
+              void deletePhoto(photo);
+              // Frames / paintings showing it return to their default picture (one undo step)
+              dispatch(forgetPhoto(photo));
+              showNotice("Photo deleted");
+            }}
+          />
+        ))}
         <button
           type="button"
           className={`artwork-tile blank${current || uploaded ? "" : " active"}`}

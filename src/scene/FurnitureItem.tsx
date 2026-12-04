@@ -9,7 +9,8 @@ import {
   slotMaterial,
   slotOfMesh,
 } from "../catalog/catalog";
-import { resolveArtwork, useArtworkManifest } from "../catalog/artworks";
+import { artworkImage, resolveArtwork, useArtworkManifest } from "../catalog/artworks";
+import { isUploadChoice } from "../store/photoStore";
 import { cancelNewItem, PlacedItem, placeNewItem } from "../store/roomSlice";
 import { useAppDispatch } from "../store";
 import {
@@ -36,6 +37,7 @@ import {
 import WindowGlass from "./decor/WindowGlass";
 import ArtworkCanvas from "./decor/ArtworkCanvas";
 import PhotoSurface from "./decor/PhotoSurface";
+import { usePhotoInfo } from "./decor/usePhotoInfo";
 import { fitArtwork, fittedFrameGeometry } from "./decor/artworkFrame";
 import { shrinkFootprint } from "./placement/footprint";
 import { sceneRegistry } from "./placement/registry";
@@ -66,16 +68,23 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     () => slotIdsFor(def, meshes.map((mesh) => mesh.name)),
     [def, meshes]
   );
-  // Paintings: the frame adapts to the chosen artwork's aspect ratio
+  // Paintings: the frame adapts to the aspect ratio of the artwork or the uploaded photo
   const manifest = useArtworkManifest();
   const artworkFrame = useMemo(
     () => meshes.find((m) => m.name === def.artworkFrame),
     [meshes, def.artworkFrame]
   );
-  const artwork = artworkFrame ? resolveArtwork(manifest, item.options?.artwork) : null;
+  const artworkChoice = artworkFrame ? item.options?.artwork : undefined;
+  const uploadedArtwork = usePhotoInfo(artworkChoice);
+  const canvasImage = useMemo(() => {
+    if (!artworkFrame) return null;
+    if (isUploadChoice(artworkChoice)) return uploadedArtwork;
+    const artwork = resolveArtwork(manifest, artworkChoice);
+    return artwork ? artworkImage(artwork) : null;
+  }, [artworkFrame, artworkChoice, uploadedArtwork, manifest]);
   const artworkFit = useMemo(
-    () => (artworkFrame ? fitArtwork(artworkFrame, artwork) : null),
-    [artworkFrame, artwork]
+    () => (artworkFrame ? fitArtwork(artworkFrame, canvasImage) : null),
+    [artworkFrame, canvasImage]
   );
   const fittedGeometry = useMemo(
     () => (artworkFrame && artworkFit ? fittedFrameGeometry(artworkFrame, artworkFit) : null),
@@ -260,7 +269,7 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
         {artworkFrame && artworkFit && (
           <ArtworkCanvas
             fit={artworkFit}
-            artwork={artwork}
+            image={canvasImage}
             slot={slotOfMesh(def, artworkFrame.name)}
           />
         )}

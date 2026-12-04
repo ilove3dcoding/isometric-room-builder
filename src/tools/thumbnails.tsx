@@ -23,7 +23,12 @@ import { bakeExposureOf, useBakedTexture } from "../scene/useBakedTexture";
 import WindowGlass from "../scene/decor/WindowGlass";
 import ArtworkCanvas from "../scene/decor/ArtworkCanvas";
 import { fitArtwork, fittedFrameGeometry } from "../scene/decor/artworkFrame";
-import { resolveArtwork, resolvePhotoPreset, useArtworkManifest } from "../catalog/artworks";
+import {
+  artworkImage,
+  resolveArtwork,
+  resolvePhotoPreset,
+  useArtworkManifest,
+} from "../catalog/artworks";
 import PhotoSurface from "../scene/decor/PhotoSurface";
 import { FURNITURE_TEXTURE } from "../scene/constants";
 
@@ -189,7 +194,9 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
         {glassFrame && <WindowGlass frame={glassFrame} slot="" />}
         {artwork && <ArtworkPreload url={`${import.meta.env.BASE_URL}${artwork.image}`} />}
         {photo && <ArtworkPreload url={`${import.meta.env.BASE_URL}${photo.image}`} />}
-        {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={artwork} slot="" />}
+        {artworkFit && (
+          <ArtworkCanvas fit={artworkFit} image={artwork ? artworkImage(artwork) : null} slot="" />
+        )}
       </group>
     </group>
   );
