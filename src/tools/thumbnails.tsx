@@ -23,7 +23,8 @@ import { bakeExposureOf, useBakedTexture } from "../scene/useBakedTexture";
 import WindowGlass from "../scene/decor/WindowGlass";
 import ArtworkCanvas from "../scene/decor/ArtworkCanvas";
 import { fitArtwork, fittedFrameGeometry } from "../scene/decor/artworkFrame";
-import { resolveArtwork, useArtworkManifest } from "../catalog/artworks";
+import { resolveArtwork, resolvePhotoPreset, useArtworkManifest } from "../catalog/artworks";
+import PhotoSurface from "../scene/decor/PhotoSurface";
 import { FURNITURE_TEXTURE } from "../scene/constants";
 
 declare global {
@@ -68,6 +69,8 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   // Paintings show the default (first) artwork, exactly as when added to the room
   const manifest = useArtworkManifest();
   const artwork = artworkFrame ? resolveArtwork(manifest, undefined) : null;
+  // Photo frames show their default preset
+  const photo = def.photoMesh ? resolvePhotoPreset(manifest, undefined) : null;
   const artworkFit = useMemo(
     () => (artworkFrame ? fitArtwork(artworkFrame, artwork) : null),
     [artworkFrame, artwork]
@@ -162,22 +165,30 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   return (
     <group position-y={lift}>
       <group position={layout.inner.position} rotation-y={layout.inner.rotationY}>
-        {shownMeshes.map((mesh, index) => (
-          <mesh
-            key={mesh.uuid}
-            geometry={
-              slotMaterial(def, slotOfMesh(def, mesh.name)) === "glass"
-                ? glassGeometryOf(mesh.geometry)
-                : mesh.geometry
-            }
-            material={materials[index]}
-            position={mesh.position}
-            quaternion={mesh.quaternion}
-            scale={mesh.scale}
-          />
-        ))}
+        {shownMeshes.map((mesh, index) => {
+          const part = (
+            <mesh
+              key={mesh.uuid}
+              geometry={
+                slotMaterial(def, slotOfMesh(def, mesh.name)) === "glass"
+                  ? glassGeometryOf(mesh.geometry)
+                  : mesh.geometry
+              }
+              material={materials[index]}
+              position={mesh.position}
+              quaternion={mesh.quaternion}
+              scale={mesh.scale}
+            />
+          );
+          return mesh.name === def.photoMesh ? (
+            <PhotoSurface key={mesh.uuid} mesh={mesh} slot="" choice={undefined} fallback={part} />
+          ) : (
+            part
+          );
+        })}
         {glassFrame && <WindowGlass frame={glassFrame} slot="" />}
         {artwork && <ArtworkPreload url={`${import.meta.env.BASE_URL}${artwork.image}`} />}
+        {photo && <ArtworkPreload url={`${import.meta.env.BASE_URL}${photo.image}`} />}
         {artworkFit && <ArtworkCanvas fit={artworkFit} artwork={artwork} slot="" />}
       </group>
     </group>

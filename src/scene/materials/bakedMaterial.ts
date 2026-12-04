@@ -5,6 +5,7 @@ import bakedFragmentShader from "../../shaders/room/fragment.glsl";
 import glassVertexShader from "../../shaders/tableGlass/vertex.glsl";
 import glassFragmentShader from "../../shaders/tableGlass/fragment.glsl";
 import { groundShadowUniforms } from "../shadows/groundShadow";
+import { lampUniforms } from "../lighting/lamps";
 import type { PartMaterial } from "../../catalog/catalog";
 
 /** 1.0 = flat, fully lit surfaces render exactly in the swatch color */
@@ -42,7 +43,7 @@ export const createBakedMaterial = (texture: THREE.Texture, exposure = 1): Baked
   // Normalizes the bake so its typical lit value maps to 1 (see bakeExposureOf)
   material.uniforms.uExposure.value = exposure;
   // Shared objects, not copies: one update reaches every material
-  Object.assign(material.uniforms, groundShadowUniforms);
+  Object.assign(material.uniforms, groundShadowUniforms, lampUniforms);
   return material;
 };
 

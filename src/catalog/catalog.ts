@@ -25,6 +25,8 @@ export interface PartSlot {
    * glass — transparent tinted glass, no bake
    */
   material?: PartMaterial;
+  /** The part is a light source: warm pool around it, scaled by the part's brightness */
+  light?: { intensity: number; radius: number };
 }
 
 export type PartMaterial = "baked" | "unlit" | "glass";
@@ -48,6 +50,8 @@ export interface FurnitureDef {
   glassFrame?: string;
   /** Painting: an artwork canvas is generated inside this frame mesh, frame adapts to the image */
   artworkFrame?: string;
+  /** Photo frame: this mesh shows an uploaded photo or a preset (item option "photo") */
+  photoMesh?: string;
   /** Not offered in the gallery (e.g. model is being reworked) */
   hidden?: boolean;
 }
@@ -170,12 +174,16 @@ export const catalog: FurnitureDef[] = [
   {
     id: "lamp",
     label: "Lamp",
-    category: "furniture",
-    placement: "floor",
+    category: "decor",
+    // Desk lamp: on a table or commode, or on the floor when there is no free surface
+    placement: "surface",
     model: model("lamp"),
     slots: {
       body: slot("Body", C.charcoal, "lamp_body"),
-      bulb: withMaterial(slot("Light", C.warmLight, "lamp_light"), "unlit"),
+      bulb: {
+        ...withMaterial(slot("Light", C.warmLight, "lamp_light"), "unlit"),
+        light: { intensity: 0.9, radius: 1.1 },
+      },
     },
   },
   {
@@ -216,10 +224,11 @@ export const catalog: FurnitureDef[] = [
     category: "decor",
     placement: "surface",
     model: model("photo_frame"),
+    photoMesh: "photo_frame_photo",
     slots: {
       frame: slot("Frame", C.charcoal, "photo_frame_frame"),
-      // Placeholder until photos are supported (like artworks in the painting)
-      photo: withMaterial(slot("Photo", C.dustyBlue, "photo_frame_photo"), "unlit"),
+      // Plain color when the frame has no photo ("Blank")
+      photo: withMaterial(slot("Photo", C.cream, "photo_frame_photo"), "unlit"),
     },
   },
   {

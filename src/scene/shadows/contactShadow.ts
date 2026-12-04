@@ -21,15 +21,11 @@ const CELL = 0.04;
 const ROUND_BELOW = 0.4;
 /** Below this share of the footprint touching the ground the item "stands on legs" */
 const LEGGED_BELOW = 0.3;
+/** A single base this small and this close to square is treated as round (pots, lamp bases) */
+const ROUND_BASE_MAX = 0.45;
+const ROUND_BASE_ASPECT = 1.35;
 
 const area = (r: Footprint) => (r.maxX - r.minX) * (r.maxZ - r.minZ);
-const grow = (r: Footprint, d: number): Footprint => ({
-  minX: r.minX - d,
-  maxX: r.maxX + d,
-  minZ: r.minZ - d,
-  maxZ: r.maxZ + d,
-});
-
 /** Parts touching the ground (feet, legs, solid bases) as XZ rectangles in pivot space */
 const findContacts = (meshes: readonly THREE.Mesh[], inner: ModelLayout["inner"]) => {
   const toPivot = new THREE.Matrix4().compose(
@@ -91,8 +87,8 @@ const findContacts = (meshes: readonly THREE.Mesh[], inner: ModelLayout["inner"]
 };
 
 /**
- * Fake shadow for a floor / surface item: a soft ambient-occlusion patch under the whole item
- * (lighter when it stands on legs) plus a darker contact spot under every foot.
+ * Fake shadow for a floor / surface item: one soft ambient-occlusion patch under the whole item,
+ * lighter when it stands on legs (separate spots per leg read as several shadows).
  * `shadowRect` overrides the ambient patch (e.g. the sofa base without the cushions' overhang).
  */
 export const buildShadowBlobs = (
@@ -102,28 +98,45 @@ export const buildShadowBlobs = (
   /** Multiplier for the soft patch under the whole item (e.g. lighter under a glass top) */
   ambientScale = 1
 ): ShadowBlob[] => {
+  const contacts = findContacts(meshes, layout.inner);
+
+  // One round-ish base (flower pot, lamp foot): a soft disc under the base only. Leaves or a
+  // lamp arm reaching out do not darken the table, and the shadow keeps the base's shape.
+  if (contacts.length === 1) {
+    const base = contacts[0];
+    const w = base.maxX - base.minX;
+    const d = base.maxZ - base.minZ;
+    const aspect = Math.max(w, d) / Math.max(Math.min(w, d), 1e-4);
+    if (Math.max(w, d) < ROUND_BASE_MAX && aspect < ROUND_BASE_ASPECT) {
+      const cx = (base.minX + base.maxX) / 2;
+      const cz = (base.minZ + base.maxZ) / 2;
+      const r = (Math.max(w, d) / 2) * 1.15;
+      return [
+        {
+          rect: { minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r },
+          round: true,
+          opacity: 0.3 * ambientScale,
+          soft: Math.max(0.02, r * 0.5),
+        },
+      ];
+    }
+  }
+
   const footprint = shadowRect ?? layout.footprint;
   const width = footprint.maxX - footprint.minX;
   const depth = footprint.maxZ - footprint.minZ;
   const round = Math.max(width, depth) < ROUND_BELOW;
-  const contacts = findContacts(meshes, layout.inner);
   const contactArea = contacts.reduce((sum, c) => sum + area(c), 0);
   const legged = contactArea < area(layout.footprint) * LEGGED_BELOW;
 
-  const blobs: ShadowBlob[] = [
+  return [
     {
       rect: footprint,
       round,
-      opacity: (legged && !round ? 0.28 : 0.45) * ambientScale,
+      opacity: (legged && !round ? 0.32 : 0.45) * ambientScale,
       soft: Math.min(0.12, Math.min(width, depth) * 0.35),
     },
   ];
-  if (legged && !round) {
-    contacts.forEach((c) =>
-      blobs.push({ rect: grow(c, 0.01), round: true, opacity: 0.4, soft: 0.035 })
-    );
-  }
-  return blobs;
 };
 
 const cache = new WeakMap<ModelLayout, ShadowBlob[]>();

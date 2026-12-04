@@ -106,6 +106,10 @@ const findSupport = (corners: readonly Vec2[], excludeUid?: string) => {
   return best;
 };
 
+/** Things standing on the floor: floor items and surface items put down on the floor */
+const standsOnFloor = (_uid: string, entry: SceneEntry) =>
+  entry.placement === "floor" || (entry.placement === "surface" && !entry.supportUid);
+
 /** Surface items currently standing on `supportUid` */
 const isOnSupport = (supportUid: string) => (_uid: string, entry: SceneEntry) =>
   entry.placement === "surface" && entry.supportUid === supportUid;
@@ -117,7 +121,9 @@ const isOnSupport = (supportUid: string) => (_uid: string, entry: SceneEntry) =>
 export const resolvePlacement = (
   shape: Shape,
   candidate: Transform,
-  excludeUid?: string
+  excludeUid?: string,
+  /** Surface items: may stand on the floor when there is no support under them */
+  allowFloor = true
 ): Resolved | null => {
   const { position, rotationY } = candidate;
   const corners = worldCorners(shape.footprint, position, rotationY);
@@ -125,7 +131,7 @@ export const resolvePlacement = (
   switch (shape.placement) {
     case "floor": {
       if (!isInsideBounds(corners, ROOM_BOUNDS)) return null;
-      const blocked = overlapsAny(corners, excludeUid, (_, e) => e.placement === "floor");
+      const blocked = overlapsAny(corners, excludeUid, standsOnFloor);
       return blocked ? null : { position: [position[0], FLOOR_Y, position[2]], rotationY };
     }
 
@@ -150,7 +156,12 @@ export const resolvePlacement = (
 
     case "surface": {
       const support = findSupport(corners, excludeUid);
-      if (!support) return null;
+      if (!support) {
+        // Plants, lamps, books: fine on the floor too, like any floor item
+        if (!allowFloor || !isInsideBounds(corners, ROOM_BOUNDS)) return null;
+        if (overlapsAny(corners, excludeUid, standsOnFloor)) return null;
+        return { position: [position[0], FLOOR_Y, position[2]], rotationY };
+      }
       const blocked = overlapsAny(corners, excludeUid, isOnSupport(support.uid));
       if (blocked) return null;
       return {
@@ -248,6 +259,8 @@ interface SearchOptions {
   fixedRotation?: boolean;
   /** Max distance from the origin along each axis */
   maxDistance?: number;
+  /** Surface items: only spots on a support (tables first, the floor as a separate pass) */
+  supportsOnly?: boolean;
 }
 
 /**
@@ -258,7 +271,7 @@ export const findFreeSpot = (
   shape: Shape,
   excludeUid: string,
   origin: Transform,
-  { fixedRotation = false, maxDistance }: SearchOptions = {}
+  { fixedRotation = false, maxDistance, supportsOnly = false }: SearchOptions = {}
 ): Resolved | null => {
   const span =
     maxDistance ??
@@ -294,7 +307,8 @@ export const findFreeSpot = (
         const resolved = resolvePlacement(
           shape,
           { position, rotationY: start.rotationY },
-          excludeUid
+          excludeUid,
+          !supportsOnly
         );
         if (resolved) return resolved;
       }

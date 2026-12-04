@@ -132,6 +132,18 @@ const Inspector: FC = () => {
         </Suspense>
       )}
 
+      {def?.photoMesh && item && (
+        <Suspense fallback={null}>
+          <ArtworkPicker
+            uid={uid}
+            choice={item.options?.photo}
+            optionKey="photo"
+            title="Photo"
+            allowUpload
+          />
+        </Suspense>
+      )}
+
       {!isRoom && (
         <div className="inspector-actions">
           {rotatable && (

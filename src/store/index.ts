@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import roomReducer, { MERGE_INTO_HISTORY } from "./roomSlice";
 import { historyFrom, undoable } from "./history";
 import { loadRoom, persistRoom } from "./persistence";
+import { prunePhotos } from "./photoStore";
 
 const savedRoom = loadRoom();
 
@@ -14,6 +15,8 @@ export const store = configureStore({
 });
 
 persistRoom(store);
+// Uploaded photos no frame uses any more (deleted frames, replaced photos)
+void prunePhotos((savedRoom?.items ?? []).map((item) => item.options?.photo ?? ""));
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

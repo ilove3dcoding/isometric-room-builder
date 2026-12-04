@@ -25,6 +25,7 @@ import { bakeExposureOf, useBakedTexture } from "./useBakedTexture";
 import { CLICK_TOLERANCE, FURNITURE_TEXTURE } from "./constants";
 import ItemShadow from "./ItemShadow";
 import { glassGeometryOf } from "./materials/glassGeometry";
+import { useLampLight } from "./lighting/useLampLight";
 import { getShadowBlobs } from "./shadows/contactShadow";
 import {
   boxInPivotSpace,
@@ -34,6 +35,7 @@ import {
 } from "./models/layout";
 import WindowGlass from "./decor/WindowGlass";
 import ArtworkCanvas from "./decor/ArtworkCanvas";
+import PhotoSurface from "./decor/PhotoSurface";
 import { fitArtwork, fittedFrameGeometry } from "./decor/artworkFrame";
 import { shrinkFootprint } from "./placement/footprint";
 import { sceneRegistry } from "./placement/registry";
@@ -45,10 +47,7 @@ const COLLISION_MARGIN = 0.01;
 const isMesh = (object: THREE.Object3D): object is THREE.Mesh =>
   (object as THREE.Mesh).isMesh === true;
 
-const noSpaceMessage = (def: FurnitureDef) =>
-  def.placement === "surface"
-    ? `No free table or commode for ${def.label.toLowerCase()}`
-    : `No free space for ${def.label.toLowerCase()}`;
+const noSpaceMessage = (def: FurnitureDef) => `No free space for ${def.label.toLowerCase()}`;
 
 interface FurnitureItemProps {
   item: PlacedItem;
@@ -148,6 +147,7 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     materialOf
   );
   useCursor(hovered);
+  useLampLight(item.uid, def, appearance, groupRef, !item.autoPlace);
 
   // Publish object + shape for controls / placement rules, part names for the UI
   useLayoutEffect(() => {
@@ -170,7 +170,11 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
   // The group stays hidden until then, so it never flashes inside another item.
   useLayoutEffect(() => {
     if (!item.autoPlace) return;
-    const spot = findFreeSpot(shape, item.uid, layout.natural);
+    // Surface items prefer a table or commode; the floor is the fallback
+    const spot =
+      (shape.placement === "surface"
+        ? findFreeSpot(shape, item.uid, layout.natural, { supportsOnly: true })
+        : null) ?? findFreeSpot(shape, item.uid, layout.natural);
     if (spot) {
       dispatch(placeNewItem({ uid: item.uid, ...spot }));
       return;
@@ -226,18 +230,31 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     >
       {/* Inner transform: raw GLTF space -> normalized pivot space */}
       <group position={layout.inner.position} rotation-y={layout.inner.rotationY}>
-        {meshes.map((mesh) => (
-          <mesh
-            key={mesh.uuid}
-            name={mesh.name}
-            userData={{ slot: slotOfMesh(def, mesh.name) }}
-            geometry={geometryOf(mesh)}
-            material={materials.get(slotOfMesh(def, mesh.name))}
-            position={mesh.position}
-            quaternion={mesh.quaternion}
-            scale={mesh.scale}
-          />
-        ))}
+        {meshes.map((mesh) => {
+          const part = (
+            <mesh
+              key={mesh.uuid}
+              name={mesh.name}
+              userData={{ slot: slotOfMesh(def, mesh.name) }}
+              geometry={geometryOf(mesh)}
+              material={materials.get(slotOfMesh(def, mesh.name))}
+              position={mesh.position}
+              quaternion={mesh.quaternion}
+              scale={mesh.scale}
+            />
+          );
+          return mesh.name === def.photoMesh ? (
+            <PhotoSurface
+              key={mesh.uuid}
+              mesh={mesh}
+              slot={slotOfMesh(def, mesh.name)}
+              choice={item.options?.photo}
+              fallback={part}
+            />
+          ) : (
+            part
+          );
+        })}
         {glassFrame && <WindowGlass frame={glassFrame} slot={slotOfMesh(def, glassFrame.name)} />}
         {artworkFrame && artworkFit && (
           <ArtworkCanvas
@@ -247,7 +264,13 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
           />
         )}
       </group>
-      {shadowBlobs && <ItemShadow blobs={shadowBlobs} ground={def.placement === "floor"} />}
+      {shadowBlobs && (
+        <ItemShadow
+          blobs={shadowBlobs}
+          // Standing on the floor: drawn into the ground shadow map (lands on rugs too)
+          ground={def.placement === "floor" || (def.placement === "surface" && !item.supportUid)}
+        />
+      )}
     </group>
   );
 };

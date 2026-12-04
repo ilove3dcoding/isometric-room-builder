@@ -55,3 +55,15 @@ export const resolveArtwork = (
   if (choice === NO_ARTWORK) return null;
   return manifest.items.find((a) => a.id === choice) ?? manifest.items[0] ?? null;
 };
+
+/** New photo frames start with a picture that suits a small portrait frame */
+const DEFAULT_PHOTO_ID = "Serhii_Vasylkivsky_-_Sunset_over_the_Lake_df442a";
+
+/** Preset shown in a photo frame (same images as paintings) */
+export const resolvePhotoPreset = (
+  manifest: ArtworkManifest,
+  choice: string | undefined
+): Artwork | null =>
+  choice === undefined
+    ? (manifest.items.find((a) => a.id === DEFAULT_PHOTO_ID) ?? manifest.items[0] ?? null)
+    : resolveArtwork(manifest, choice);
