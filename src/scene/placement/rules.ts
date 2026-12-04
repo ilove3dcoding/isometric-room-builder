@@ -78,14 +78,19 @@ const entryYRange = (entry: SceneEntry): [number, number] => [
   entry.object.position.y + entry.maxY,
 ];
 
-/** Wall items block each other in 3D: same wall, or across the corner */
-const overlapsWallItem = (
+/**
+ * 3D test against items that take up volume (everything except rugs): footprints overlap
+ * and height ranges overlap. Wall items use it against each other (same wall or across the
+ * corner) and against furniture: a commode must not cut through a window frame.
+ */
+const overlaps3D = (
   corners: readonly Vec2[],
   [minY, maxY]: [number, number],
-  excludeUid: string | undefined
+  excludeUid: string | undefined,
+  filter: (entry: SceneEntry) => boolean
 ) => {
   for (const [uid, entry] of sceneRegistry) {
-    if (uid === excludeUid || entry.placement !== "wall") continue;
+    if (uid === excludeUid || !filter(entry)) continue;
     const [otherMin, otherMax] = entryYRange(entry);
     if (Math.min(maxY, otherMax) - Math.max(minY, otherMin) <= 1e-4) continue;
     if (rectsOverlap(corners, entryCorners(entry))) return true;
@@ -93,13 +98,42 @@ const overlapsWallItem = (
   return false;
 };
 
-/** Supports whose top fully contains the footprint, highest first */
-const findSupport = (corners: readonly Vec2[], excludeUid?: string) => {
+const isWallEntry = (entry: SceneEntry) => entry.placement === "wall";
+const isSolidEntry = (entry: SceneEntry) => entry.placement !== "flat";
+
+/** Share of an item allowed to hang over the edge of its support (per side) */
+const SUPPORT_OVERHANG = 0.2;
+
+/** Footprint shrunk around its center: the part that must rest on the support (k = 1: a point) */
+const restingFootprint = (fp: Footprint, shrink = 2 * SUPPORT_OVERHANG): Footprint => {
+  const cx = (fp.minX + fp.maxX) / 2;
+  const cz = (fp.minZ + fp.maxZ) / 2;
+  const k = 1 - shrink;
+  const hx = ((fp.maxX - fp.minX) / 2) * k;
+  const hz = ((fp.maxZ - fp.minZ) / 2) * k;
+  return { minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz };
+};
+
+const footprintArea = (fp: Footprint) => (fp.maxX - fp.minX) * (fp.maxZ - fp.minZ);
+
+/**
+ * Supports the item can rest on, highest first. Large supports (tables) must hold the item's
+ * resting footprint; small ones (a book under a book) only its center — a stack of equal books
+ * could otherwise never be built with grid snapping.
+ */
+const findSupport = (
+  resting: readonly Vec2[],
+  center: Vec2,
+  itemArea: number,
+  excludeUid?: string
+) => {
   let best: { uid: string; top: number } | undefined;
   for (const [uid, entry] of sceneRegistry) {
     if (uid === excludeUid || !entry.isSupport) continue;
     const top = entryCorners(entry);
-    if (!corners.every((corner) => pointInConvex(corner, top))) continue;
+    if (!pointInConvex(center, top)) continue;
+    const small = footprintArea(entry.footprint) < itemArea * 2;
+    if (!small && !resting.every((corner) => pointInConvex(corner, top))) continue;
     const topY = entry.object.position.y + entry.maxY;
     if (!best || topY > best.top) best = { uid, top: topY };
   }
@@ -131,8 +165,10 @@ export const resolvePlacement = (
   switch (shape.placement) {
     case "floor": {
       if (!isInsideBounds(corners, ROOM_BOUNDS)) return null;
-      const blocked = overlapsAny(corners, excludeUid, standsOnFloor);
-      return blocked ? null : { position: [position[0], FLOOR_Y, position[2]], rotationY };
+      if (overlapsAny(corners, excludeUid, standsOnFloor)) return null;
+      const yRange: [number, number] = [FLOOR_Y + shape.minY, FLOOR_Y + shape.maxY];
+      if (overlaps3D(corners, yRange, excludeUid, isWallEntry)) return null;
+      return { position: [position[0], FLOOR_Y, position[2]], rotationY };
     }
 
     case "flat":
@@ -150,20 +186,25 @@ export const resolvePlacement = (
       const y = position[1];
       const yRange: [number, number] = [y + shape.minY, y + shape.maxY];
       if (yRange[0] < WALL_ITEM_MIN_Y || yRange[1] > WALL_ITEM_MAX_Y) return null;
-      if (overlapsWallItem(corners, yRange, excludeUid)) return null;
+      if (overlaps3D(corners, yRange, excludeUid, isSolidEntry)) return null;
       return { position: [...position], rotationY };
     }
 
     case "surface": {
-      const support = findSupport(corners, excludeUid);
+      const resting = worldCorners(restingFootprint(shape.footprint), position, rotationY);
+      const center = worldCorners(restingFootprint(shape.footprint, 1), position, rotationY)[0];
+      const support = findSupport(resting, center, footprintArea(shape.footprint), excludeUid);
       if (!support) {
         // Plants, lamps, books: fine on the floor too, like any floor item
         if (!allowFloor || !isInsideBounds(corners, ROOM_BOUNDS)) return null;
         if (overlapsAny(corners, excludeUid, standsOnFloor)) return null;
+        const floorRange: [number, number] = [FLOOR_Y + shape.minY, FLOOR_Y + shape.maxY];
+        if (overlaps3D(corners, floorRange, excludeUid, isWallEntry)) return null;
         return { position: [position[0], FLOOR_Y, position[2]], rotationY };
       }
-      const blocked = overlapsAny(corners, excludeUid, isOnSupport(support.uid));
-      if (blocked) return null;
+      if (overlapsAny(corners, excludeUid, isOnSupport(support.uid))) return null;
+      const yRange: [number, number] = [support.top + shape.minY, support.top + shape.maxY];
+      if (overlaps3D(corners, yRange, excludeUid, isWallEntry)) return null;
       return {
         position: [position[0], support.top, position[2]],
         rotationY,

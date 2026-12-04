@@ -24,15 +24,65 @@ const LEGGED_BELOW = 0.3;
 /** A single base this small and this close to square is treated as round (pots, lamp bases) */
 const ROUND_BASE_MAX = 0.45;
 const ROUND_BASE_ASPECT = 1.35;
+/** Hull / bbox area of a circle is π/4 ≈ 0.785, of a square 1: below this the outline is round */
+const ROUND_HULL_RATIO = 0.85;
 
 const area = (r: Footprint) => (r.maxX - r.minX) * (r.maxZ - r.minZ);
-/** Parts touching the ground (feet, legs, solid bases) as XZ rectangles in pivot space */
-const findContacts = (meshes: readonly THREE.Mesh[], inner: ModelLayout["inner"]) => {
-  const toPivot = new THREE.Matrix4().compose(
+
+const toPivotMatrix = (inner: ModelLayout["inner"]) =>
+  new THREE.Matrix4().compose(
     new THREE.Vector3(...inner.position),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), inner.rotationY),
     new THREE.Vector3(1, 1, 1)
   );
+
+/** Area of the convex hull of all vertices seen from above (monotone chain) */
+const topHullArea = (meshes: readonly THREE.Mesh[], inner: ModelLayout["inner"]) => {
+  const toPivot = toPivotMatrix(inner);
+  const matrix = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const points: [number, number][] = [];
+  meshes.forEach((mesh) => {
+    mesh.updateMatrix();
+    matrix.multiplyMatrices(toPivot, mesh.matrix);
+    const position = mesh.geometry.getAttribute("position");
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(matrix);
+      points.push([v.x, v.z]);
+    }
+  });
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: [number, number][]) => {
+    const chain: [number, number][] = [];
+    list.forEach((p) => {
+      while (chain.length >= 2 && cross(chain[chain.length - 2], chain[chain.length - 1], p) <= 0) chain.pop();
+      chain.push(p);
+    });
+    chain.pop();
+    return chain;
+  };
+  const hull = [...half(points), ...half(points.slice().reverse())];
+  let sum = 0;
+  hull.forEach((a, i) => {
+    const b = hull[(i + 1) % hull.length];
+    sum += a[0] * b[1] - b[0] * a[1];
+  });
+  return Math.abs(sum) / 2;
+};
+
+/** Round outline from above (round table top, round rug) with a near-square bbox */
+const isRoundOutline = (meshes: readonly THREE.Mesh[], layout: ModelLayout) => {
+  const fp = layout.footprint;
+  const w = fp.maxX - fp.minX;
+  const d = fp.maxZ - fp.minZ;
+  if (Math.max(w, d) / Math.max(Math.min(w, d), 1e-4) > ROUND_BASE_ASPECT) return false;
+  return topHullArea(meshes, layout.inner) < area(fp) * ROUND_HULL_RATIO;
+};
+/** Parts touching the ground (feet, legs, solid bases) as XZ rectangles in pivot space */
+const findContacts = (meshes: readonly THREE.Mesh[], inner: ModelLayout["inner"]) => {
+  const toPivot = toPivotMatrix(inner);
   const matrix = new THREE.Matrix4();
   const v = new THREE.Vector3();
   const cells = new Map<string, Footprint>();
@@ -125,7 +175,8 @@ export const buildShadowBlobs = (
   const footprint = shadowRect ?? layout.footprint;
   const width = footprint.maxX - footprint.minX;
   const depth = footprint.maxZ - footprint.minZ;
-  const round = Math.max(width, depth) < ROUND_BELOW;
+  const small = Math.max(width, depth) < ROUND_BELOW;
+  const round = small || isRoundOutline(meshes, layout);
   const contactArea = contacts.reduce((sum, c) => sum + area(c), 0);
   const legged = contactArea < area(layout.footprint) * LEGGED_BELOW;
 
@@ -133,7 +184,7 @@ export const buildShadowBlobs = (
     {
       rect: footprint,
       round,
-      opacity: (legged && !round ? 0.32 : 0.45) * ambientScale,
+      opacity: (legged && !small ? 0.32 : 0.45) * ambientScale,
       soft: Math.min(0.12, Math.min(width, depth) * 0.35),
     },
   ];

@@ -23,13 +23,14 @@ export interface PartSlot {
    * baked — Blender light bake × color (default)
    * unlit — flat color, no bake: lamp shades that glow, photo placeholders
    * glass — transparent tinted glass, no bake
+   * thin — baked, rendered from both sides (petals, leaves: single-sided planes)
    */
   material?: PartMaterial;
   /** The part is a light source: warm pool around it, scaled by the part's brightness */
   light?: { intensity: number; radius: number };
 }
 
-export type PartMaterial = "baked" | "unlit" | "glass";
+export type PartMaterial = "baked" | "unlit" | "glass" | "thin";
 
 export interface FurnitureDef {
   id: string;
@@ -105,6 +106,8 @@ export const catalog: FurnitureDef[] = [
     label: "Book",
     category: "decor",
     placement: "surface",
+    // Books stack
+    support: true,
     model: model("book"),
     slots: {
       cover: slot("Cover", C.terracotta, "book_cover"),
@@ -195,17 +198,20 @@ export const catalog: FurnitureDef[] = [
     slots: {
       pot: slot("Pot", C.white, "orchid_pot"),
       soil: slot("Soil", C.soil, "orchid_soil"),
-      leaves: slot("Stem & leaves", C.leaf, "orchid_leaves"),
+      leaves: withMaterial(slot("Stem & leaves", C.leaf, "orchid_leaves"), "thin"),
       // Six instances of one shared mesh
-      flowers: slot(
-        "Flowers",
-        C.pink,
-        "orchid_flower_1",
-        "orchid_flower_2",
-        "orchid_flower_3",
-        "orchid_flower_4",
-        "orchid_flower_5",
-        "orchid_flower_6"
+      flowers: withMaterial(
+        slot(
+          "Flowers",
+          C.pink,
+          "orchid_flower_1",
+          "orchid_flower_2",
+          "orchid_flower_3",
+          "orchid_flower_4",
+          "orchid_flower_5",
+          "orchid_flower_6"
+        ),
+        "thin"
       ),
     },
   },
@@ -240,7 +246,7 @@ export const catalog: FurnitureDef[] = [
     slots: {
       pot: slot("Pot", C.terracotta, "plant2_pot"),
       soil: slot("Soil", C.soil, "plant2_soil"),
-      leaves: slot("Leaves", C.leaf, "plant2_leaves"),
+      leaves: withMaterial(slot("Leaves", C.leaf, "plant2_leaves"), "thin"),
     },
   },
   {

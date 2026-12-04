@@ -15,7 +15,7 @@ import {
   resolveWallMove,
   wallSlideAxis,
 } from "./placement/rules";
-import { AttachedChild, moveAttached, transformOf } from "./placement/attach";
+import { AttachedChild, descendantsOf, moveAttached, transformOf } from "./placement/attach";
 
 interface DragState {
   start: Resolved;
@@ -45,12 +45,12 @@ const SceneControls: FC = () => {
     if (!uid || !object || !item) return;
     const start: Resolved = { ...transformOf(object), supportUid: item.supportUid };
     // Items standing on this one move rigidly with it
-    const children = items
-      .filter((i) => i.supportUid === uid)
-      .flatMap((i) => {
-        const child = sceneRegistry.get(i.uid);
-        return child ? [{ uid: i.uid, object: child.object, start: transformOf(child.object) }] : [];
-      });
+    const children = descendantsOf(items, uid).flatMap((i) => {
+      const child = sceneRegistry.get(i.uid);
+      return child
+        ? [{ uid: i.uid, supportUid: i.supportUid, object: child.object, start: transformOf(child.object) }]
+        : [];
+    });
     drag.current = { start, last: start, children, childUpdates: [] };
   }, [uid, object, item, items]);
 
@@ -80,10 +80,7 @@ const SceneControls: FC = () => {
     object.position.set(...next.position);
     object.rotation.set(0, next.rotationY, 0);
     state.last = next;
-    state.childUpdates = moveAttached(state.children, state.start, next).map((c) => ({
-      ...c,
-      supportUid: uid,
-    }));
+    state.childUpdates = moveAttached(state.children, state.start, next);
   }, [uid, object, mode, placement]);
 
   // Commit to Redux once, when the drag ends (one history step incl. carried items)

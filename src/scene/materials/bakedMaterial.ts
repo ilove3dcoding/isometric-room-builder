@@ -77,5 +77,7 @@ export const createPartMaterial = (
   if (kind === "glass") return createGlassMaterial();
   const material = createBakedMaterial(texture, exposure);
   material.uniforms.uUnlit.value = kind === "unlit" ? 1 : 0;
+  // Petals and leaves are open planes: without this they vanish when seen from behind
+  if (kind === "thin") material.side = THREE.DoubleSide;
   return material;
 };

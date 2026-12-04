@@ -26,6 +26,22 @@ const carry = (child: Transform, from: Transform, to: Transform): Transform => {
   };
 };
 
+/** Everything standing on `supportUid`, directly or on top of something else (stacked books) */
+export const descendantsOf = (items: readonly PlacedItem[], supportUid: string): PlacedItem[] => {
+  const result: PlacedItem[] = [];
+  const queue = [supportUid];
+  while (queue.length) {
+    const parent = queue.shift()!;
+    items.forEach((item) => {
+      if (item.supportUid === parent && !result.includes(item)) {
+        result.push(item);
+        queue.push(item.uid);
+      }
+    });
+  }
+  return result;
+};
+
 /** Store updates for everything standing on `supportUid` when it moves from → to */
 export const carryChildren = (
   items: readonly PlacedItem[],
@@ -33,12 +49,16 @@ export const carryChildren = (
   from: Transform,
   to: Transform
 ): TransformUpdate[] =>
-  items
-    .filter((item) => item.supportUid === supportUid)
-    .map((item) => ({ uid: item.uid, supportUid, ...carry(item, from, to) }));
+  descendantsOf(items, supportUid).map((item) => ({
+    uid: item.uid,
+    supportUid: item.supportUid,
+    ...carry(item, from, to),
+  }));
 
 export interface AttachedChild {
   uid: string;
+  /** What it stands on (the dragged item or another child) */
+  supportUid: string | undefined;
   object: Object3D;
   /** Child transform at drag start */
   start: Transform;
@@ -46,11 +66,11 @@ export interface AttachedChild {
 
 /** Live update of child objects while the support is being dragged (no store writes) */
 export const moveAttached = (children: readonly AttachedChild[], from: Transform, to: Transform) =>
-  children.map(({ uid, object, start }) => {
+  children.map(({ uid, supportUid, object, start }) => {
     const next = carry(start, from, to);
     object.position.set(...next.position);
     object.rotation.set(0, next.rotationY, 0);
-    return { uid, ...next };
+    return { uid, supportUid, ...next };
   });
 
 export const transformOf = (object: Object3D): Transform => ({

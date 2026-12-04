@@ -185,8 +185,9 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     showNotice(noSpaceMessage(def));
   }, [item.autoPlace, item.uid, shape, layout, def, dispatch]);
 
-  // Shape changed after placement (e.g. a taller artwork): keep it valid, merged into that step
-  const placedShape = useRef(shape);
+  // Keep the item valid: on mount (a saved room from before a rule change, e.g. a commode under
+  // a window frame) and when its shape changes (a taller artwork). Merged into the history step.
+  const placedShape = useRef<Shape | null>(null);
   useEffect(() => {
     if (placedShape.current === shape || item.autoPlace) return;
     placedShape.current = shape;
