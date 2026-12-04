@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { resetHint } from "../../store/gizmoHint";
 
 const DONE_KEY = "isometric-room-builder:tour-done";
 
@@ -25,7 +26,11 @@ const subscribe = (listener: () => void) => {
 /** { open, run }: `run` changes on every start, so the tour restarts from its first step */
 export const useTourState = () => useSyncExternalStore(subscribe, () => state);
 
-export const startTour = () => update({ open: true, run: state.run + 1 });
+export const startTour = () => {
+  // The move / rotate hint is part of the onboarding: replay it after the tour too
+  resetHint();
+  update({ open: true, run: state.run + 1 });
+};
 
 export const finishTour = () => {
   update({ ...state, open: false });

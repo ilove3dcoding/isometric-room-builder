@@ -38,19 +38,25 @@ const LABELS: Record<Language, { back: string; next: string; done: string; skip:
   uk: { back: "Назад", next: "Далі", done: "Почати", skip: "Пропустити" },
 };
 
+/** First matching element's rectangle; `key` is the selectors joined with "|" */
+const measureTarget = (key: string | undefined) => {
+  if (!key) return null;
+  const element = key
+    .split("|")
+    .map((selector) => document.querySelector(selector))
+    .find(Boolean);
+  return element ? element.getBoundingClientRect() : null;
+};
+
 /** Rectangle of the step's target, re-measured while the gallery slides in and on resize */
 const useTargetRect = (selectors: readonly string[] | undefined) => {
-  const [rect, setRect] = useState<DOMRect | null>(null);
   const key = selectors?.join("|");
+  // Measured already for the first render: otherwise the card flashes in its default place
+  // (bottom centre) for a frame before it moves next to the target
+  const [rect, setRect] = useState<DOMRect | null>(() => measureTarget(key));
   useEffect(() => {
     if (!key) return;
-    const measure = () => {
-      const element = key
-        .split("|")
-        .map((selector) => document.querySelector(selector))
-        .find(Boolean);
-      setRect(element ? element.getBoundingClientRect() : null);
-    };
+    const measure = () => setRect(measureTarget(key));
     measure();
     const timer = window.setInterval(measure, 250);
     window.addEventListener("resize", measure);
@@ -82,7 +88,7 @@ const TourSteps: FC = () => {
       {rect && (
         <div
           className="tour-highlight"
-          style={{ left: rect.left - 6, top: rect.top - 6, width: rect.width + 8, height: rect.height + 8 }}
+          style={{ left: rect.left - 4, top: rect.top - 4, width: rect.width + 8, height: rect.height + 8 }}
         />
       )}
       <div className={`tour-card${anchored ? " anchored" : ""}`} style={style}>

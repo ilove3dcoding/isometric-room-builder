@@ -89,3 +89,31 @@
         border-radius: 16px;
     }
 }
+
+/* One-line reminder of how the gizmo works in the current mode */
+.inspector-hint {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #8a7f6e;
+}
+
+/* The rotate hint points at this button */
+.inspector-actions button.hint-pulse {
+    border-color: #d4507a;
+    animation: inspector-hint-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes inspector-hint-pulse {
+    50% {
+        box-shadow: 0 0 0 5px rgb(212 80 122 / 0.25);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inspector-actions button.hint-pulse {
+        animation: none;
+        box-shadow: 0 0 0 3px rgb(212 80 122 / 0.25);
+    }
+}

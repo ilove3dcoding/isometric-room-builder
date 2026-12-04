@@ -8,6 +8,7 @@ import Notice from "./ui/Notice";
 import Toolbar from "./ui/Toolbar";
 import Loader from "./ui/Loader";
 import Tour from "./ui/Tour";
+import GizmoHint from "./ui/GizmoHint";
 import { useSelectionGuard } from "./ui/useSelectionGuard";
 import { useShortcuts } from "./ui/useShortcuts";
 import { useBackground } from "./ui/useBackground";
@@ -25,6 +26,7 @@ export default function App() {
       <Inspector />
       <Notice />
       <Tour />
+      <GizmoHint />
       <Loader />
       <Canvas
         flat // to disable toneMapping

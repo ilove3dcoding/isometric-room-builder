@@ -1,4 +1,4 @@
-import { FC, Suspense } from "react";
+import { FC, Suspense, useEffect, useRef } from "react";
 import { useSnapshot } from "valtio";
 import {
   DEFAULT_COLOR,
@@ -31,6 +31,11 @@ import {
   setGizmoMode,
 } from "../../store/interaction";
 import { DEFAULT_BRIGHTNESS } from "../../scene/materials/bakedMaterial";
+import { completeHint, hintView } from "../../store/gizmoHint";
+import { useLanguage } from "../language";
+import { GIZMO_TEXTS } from "../GizmoHint/texts";
+import HintContent from "../GizmoHint/HintContent";
+import { isCompactScreen } from "../GizmoHint/layout";
 import { canRotate, resolveRotation } from "../../scene/placement/rules";
 import { carryChildren, wrapAngle } from "../../scene/placement/attach";
 import ColorPalette from "../ColorPalette";
@@ -38,11 +43,22 @@ import ArtworkPicker from "../ArtworkPicker";
 import BrightnessRange from "../BrightnessRange";
 import "./index.scss";
 
+/** Touch screens have no R shortcut */
+const coarsePointer = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
 /** Extra tab of the room inspector: the page background, not a mesh */
 const BACKGROUND_PART = "background";
 
 const Inspector: FC = () => {
   const snap = useSnapshot(interaction);
+  const hint = useSnapshot(hintView);
+  const language = useLanguage();
+  const rotateButton = useRef<HTMLButtonElement>(null);
+
+  // Phones: the sheet scrolls, keep the button the rotate hint talks about in view
+  useEffect(() => {
+    if (hint.step === "rotate") rotateButton.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [hint.step]);
   const dispatch = useAppDispatch();
   const item = useAppSelector(selectItemByUid(snap.selectedUid));
   const surfaces = useAppSelector(selectSurfaces);
@@ -97,6 +113,7 @@ const Inspector: FC = () => {
     if (!item || !rotated) return;
     const children = carryChildren(items, uid, item, rotated);
     dispatch(setTransforms([{ uid, ...rotated }, ...children]));
+    completeHint("rotate");
   };
 
   const remove = () => {
@@ -112,6 +129,12 @@ const Inspector: FC = () => {
           ×
         </button>
       </header>
+
+      {hint.step && !isRoom && isCompactScreen() && (
+        <div className="gizmo-hint-banner" role="note">
+          <HintContent step={hint.step} />
+        </div>
+      )}
 
       {parts.length > 1 && (
         <div className="inspector-parts">
@@ -174,8 +197,11 @@ const Inspector: FC = () => {
                 Move
               </button>
               <button
+                ref={rotateButton}
                 type="button"
-                className={snap.mode === "rotate" ? "active" : ""}
+                className={
+                  snap.mode === "rotate" ? "active" : hint.step === "rotate" ? "hint-pulse" : ""
+                }
                 onClick={() => setGizmoMode("rotate")}
               >
                 Rotate
@@ -193,6 +219,10 @@ const Inspector: FC = () => {
           <button type="button" className="danger" onClick={remove}>
             Delete
           </button>
+          <p className="inspector-hint" lang={language}>
+            {(rotatable && snap.mode === "rotate" ? GIZMO_TEXTS.rotateLine : GIZMO_TEXTS.moveLine)[language]}
+            {rotatable && !coarsePointer && <> · {GIZMO_TEXTS.switchKey[language]}</>}
+          </p>
         </div>
       )}
     </aside>
