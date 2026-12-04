@@ -98,7 +98,9 @@ const findContacts = (meshes: readonly THREE.Mesh[], inner: ModelLayout["inner"]
 export const buildShadowBlobs = (
   meshes: readonly THREE.Mesh[],
   layout: ModelLayout,
-  shadowRect?: Footprint | null
+  shadowRect?: Footprint | null,
+  /** Multiplier for the soft patch under the whole item (e.g. lighter under a glass top) */
+  ambientScale = 1
 ): ShadowBlob[] => {
   const footprint = shadowRect ?? layout.footprint;
   const width = footprint.maxX - footprint.minX;
@@ -112,7 +114,7 @@ export const buildShadowBlobs = (
     {
       rect: footprint,
       round,
-      opacity: legged && !round ? 0.28 : 0.45,
+      opacity: (legged && !round ? 0.28 : 0.45) * ambientScale,
       soft: Math.min(0.12, Math.min(width, depth) * 0.35),
     },
   ];
@@ -130,11 +132,12 @@ const cache = new WeakMap<ModelLayout, ShadowBlob[]>();
 export const getShadowBlobs = (
   meshes: readonly THREE.Mesh[],
   layout: ModelLayout,
-  shadowRect?: Footprint | null
+  shadowRect?: Footprint | null,
+  ambientScale = 1
 ) => {
   let blobs = cache.get(layout);
   if (!blobs) {
-    blobs = buildShadowBlobs(meshes, layout, shadowRect);
+    blobs = buildShadowBlobs(meshes, layout, shadowRect, ambientScale);
     cache.set(layout, blobs);
   }
   return blobs;

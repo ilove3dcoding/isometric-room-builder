@@ -8,8 +8,16 @@ import { FC, Suspense, useEffect, useLayoutEffect, useMemo } from "react";
 import ReactDOM from "react-dom/client";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
-import { catalog, FurnitureDef, getFurnitureDef, slotDefaultColor, slotOfMesh } from "../catalog/catalog";
-import { createBakedMaterial, DEFAULT_BRIGHTNESS } from "../scene/materials/bakedMaterial";
+import {
+  catalog,
+  FurnitureDef,
+  getFurnitureDef,
+  slotDefaultColor,
+  slotMaterial,
+  slotOfMesh,
+} from "../catalog/catalog";
+import { createPartMaterial, DEFAULT_BRIGHTNESS } from "../scene/materials/bakedMaterial";
+import { glassGeometryOf } from "../scene/materials/glassGeometry";
 import { computeModelLayout, getModelLayout, meshesBox, boxInPivotSpace } from "../scene/models/layout";
 import { bakeExposureOf, useBakedTexture } from "../scene/useBakedTexture";
 import WindowGlass from "../scene/decor/WindowGlass";
@@ -88,7 +96,8 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
   const materials = useMemo(
     () =>
       meshes.map((mesh) => {
-        const material = createBakedMaterial(texture, bakeExposureOf(FURNITURE_TEXTURE));
+        const kind = slotMaterial(def, slotOfMesh(def, mesh.name));
+        const material = createPartMaterial(kind, texture, bakeExposureOf(FURNITURE_TEXTURE));
         material.uniforms.uColor.value.set(slotDefaultColor(def, slotOfMesh(def, mesh.name)));
         material.uniforms.uBrightness.value = DEFAULT_BRIGHTNESS;
         return material;
@@ -156,7 +165,11 @@ const Model: FC<{ def: FurnitureDef }> = ({ def }) => {
         {shownMeshes.map((mesh, index) => (
           <mesh
             key={mesh.uuid}
-            geometry={mesh.geometry}
+            geometry={
+              slotMaterial(def, slotOfMesh(def, mesh.name)) === "glass"
+                ? glassGeometryOf(mesh.geometry)
+                : mesh.geometry
+            }
             material={materials[index]}
             position={mesh.position}
             quaternion={mesh.quaternion}

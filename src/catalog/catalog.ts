@@ -19,7 +19,15 @@ export interface PartSlot {
   label: string;
   color: string;
   meshes: readonly string[];
+  /**
+   * baked — Blender light bake × color (default)
+   * unlit — flat color, no bake: lamp shades that glow, photo placeholders
+   * glass — transparent tinted glass, no bake
+   */
+  material?: PartMaterial;
 }
+
+export type PartMaterial = "baked" | "unlit" | "glass";
 
 export interface FurnitureDef {
   id: string;
@@ -55,6 +63,8 @@ const slot = (label: string, color: string, ...meshes: string[]): PartSlot => ({
   meshes,
 });
 
+const withMaterial = (part: PartSlot, material: PartMaterial): PartSlot => ({ ...part, material });
+
 const model = (name: string) => `furniture/models/${name}.glb`;
 
 export const catalog: FurnitureDef[] = [
@@ -65,17 +75,11 @@ export const catalog: FurnitureDef[] = [
     placement: "floor",
     model: model("armchair"),
     slots: {
-      frame: slot("Frame", C.mustard, "armchair_base"),
-      cushions: slot(
-        "Cushions",
-        C.mustard,
-        "armchair_cusion",
-        "armchair_cusion001",
-        "armchair_cusion_btm"
-      ),
+      frame: slot("Frame", C.mustard, "armchair_frame"),
+      cushions: slot("Cushions", C.mustard, "armchair_cushions"),
       legs: slot("Legs", C.walnut, "armchair_legs"),
     },
-    shadowMesh: "armchair_base",
+    shadowMesh: "armchair_frame",
   },
   {
     id: "bed",
@@ -84,13 +88,13 @@ export const catalog: FurnitureDef[] = [
     placement: "floor",
     model: model("bed"),
     slots: {
-      frame: slot("Frame", C.oak, "bed"),
-      mattress: slot("Mattress", C.cream, "base"),
-      blanket: slot("Blanket", C.dustyBlue, "sheet"),
-      pillow: slot("Pillow", C.white, "pillow"),
-      legs: slot("Legs", C.walnut, "legs"),
+      frame: slot("Frame", C.oak, "bed_frame"),
+      mattress: slot("Mattress", C.cream, "bed_mattress"),
+      blanket: slot("Blanket", C.dustyBlue, "bed_blanket"),
+      pillow: slot("Pillow", C.white, "bed_pillow"),
+      legs: slot("Legs", C.walnut, "bed_legs"),
     },
-    shadowMesh: "bed",
+    shadowMesh: "bed_frame",
   },
   {
     id: "book",
@@ -99,8 +103,8 @@ export const catalog: FurnitureDef[] = [
     placement: "surface",
     model: model("book"),
     slots: {
-      cover: slot("Cover", C.terracotta, "cover"),
-      pages: slot("Pages", C.white, "paper"),
+      cover: slot("Cover", C.terracotta, "book_cover"),
+      pages: slot("Pages", C.white, "book_pages"),
     },
   },
   {
@@ -111,7 +115,7 @@ export const catalog: FurnitureDef[] = [
     model: model("chair"),
     slots: {
       back: slot("Back", C.oak, "chair_back"),
-      seat: slot("Seat", C.sage, "chair_cushion"),
+      seat: slot("Seat", C.sage, "chair_seat"),
       legs: slot("Legs", C.walnut, "chair_legs"),
     },
   },
@@ -122,9 +126,16 @@ export const catalog: FurnitureDef[] = [
     placement: "wall",
     model: model("clock"),
     slots: {
-      rim: slot("Rim", C.charcoal, "frame002"),
-      face: slot("Face", C.white, "Circle", "clockface"),
-      hands: slot("Hands & marks", C.charcoal, "hours", "arrow_1", "arrow_2"),
+      rim: slot("Rim", C.charcoal, "clock_rim"),
+      face: slot("Face", C.white, "clock_face"),
+      // Hands stay separate meshes so they can be animated later
+      hands: slot(
+        "Hands & marks",
+        C.charcoal,
+        "clock_marks",
+        "clock_hour_hand",
+        "clock_minute_hand"
+      ),
     },
   },
   {
@@ -135,7 +146,7 @@ export const catalog: FurnitureDef[] = [
     support: true,
     model: model("coffee_table"),
     slots: {
-      top: slot("Top", C.oak, "coffee_table"),
+      top: withMaterial(slot("Glass", C.white, "coffee_table_top"), "glass"),
       legs: slot("Legs", C.walnut, "coffee_table_legs"),
     },
   },
@@ -147,13 +158,14 @@ export const catalog: FurnitureDef[] = [
     support: true,
     model: model("commode"),
     slots: {
-      body: slot("Body", C.sage, "commode_base"),
-      drawers: slot("Drawers", C.white, "commode_drawer1", "commode_drawer2"),
-      shelf: slot("Shelf", C.oak, "commode_open"),
-      handles: slot("Handles", C.brass, "commode_btn1002", "commode_btn2002"),
+      body: slot("Body", C.sage, "commode_body"),
+      // Drawers stay separate meshes so they can slide open later
+      drawers: slot("Drawers", C.white, "commode_drawer_top", "commode_drawer_bottom"),
+      shelf: slot("Shelf", C.oak, "commode_shelf"),
+      handles: slot("Handles", C.brass, "commode_handles"),
       legs: slot("Legs", C.walnut, "commode_legs"),
     },
-    shadowMesh: "commode_base",
+    shadowMesh: "commode_body",
   },
   {
     id: "lamp",
@@ -162,33 +174,32 @@ export const catalog: FurnitureDef[] = [
     placement: "floor",
     model: model("lamp"),
     slots: {
-      body: slot("Body", C.charcoal, "lamp_stand", "lamp_head", "Cylinder"),
-      bulb: slot("Bulb", C.warmLight, "lamp_light"),
+      body: slot("Body", C.charcoal, "lamp_body"),
+      bulb: withMaterial(slot("Light", C.warmLight, "lamp_light"), "unlit"),
     },
   },
   {
-    // Model moved to _archive until it is optimized (37.8k tris)
     id: "orchid",
     label: "Orchid",
     category: "decor",
     placement: "surface",
     model: model("orchid"),
     slots: {
-      pot: slot("Pot", C.white, "pot"),
-      soil: slot("Soil", C.soil, "soil001"),
-      leaves: slot("Stem & leaves", C.leaf, "stem", "leaf001", "leaf002"),
+      pot: slot("Pot", C.white, "orchid_pot"),
+      soil: slot("Soil", C.soil, "orchid_soil"),
+      leaves: slot("Stem & leaves", C.leaf, "orchid_leaves"),
+      // Six instances of one shared mesh
       flowers: slot(
         "Flowers",
         C.pink,
-        "flower",
-        "flower001",
-        "flower002",
-        "flower003",
-        "flower004",
-        "flower005"
+        "orchid_flower_1",
+        "orchid_flower_2",
+        "orchid_flower_3",
+        "orchid_flower_4",
+        "orchid_flower_5",
+        "orchid_flower_6"
       ),
     },
-    hidden: true,
   },
   {
     id: "painting",
@@ -196,8 +207,8 @@ export const catalog: FurnitureDef[] = [
     category: "decor",
     placement: "wall",
     model: model("painting"),
-    artworkFrame: "frame001",
-    slots: { frame: slot("Frame", C.brass, "frame001") },
+    artworkFrame: "painting_frame",
+    slots: { frame: slot("Frame", C.brass, "painting_frame") },
   },
   {
     id: "photo_frame",
@@ -206,8 +217,9 @@ export const catalog: FurnitureDef[] = [
     placement: "surface",
     model: model("photo_frame"),
     slots: {
-      frame: slot("Frame", C.charcoal, "frame", "stand"),
-      photo: slot("Photo", C.dustyBlue, "photo"),
+      frame: slot("Frame", C.charcoal, "photo_frame_frame"),
+      // Placeholder until photos are supported (like artworks in the painting)
+      photo: withMaterial(slot("Photo", C.dustyBlue, "photo_frame_photo"), "unlit"),
     },
   },
   {
@@ -217,18 +229,9 @@ export const catalog: FurnitureDef[] = [
     placement: "surface",
     model: model("plant2"),
     slots: {
-      pot: slot("Pot", C.terracotta, "plant_pot"),
-      soil: slot("Soil", C.soil, "soil"),
-      leaves: slot(
-        "Leaves",
-        C.leaf,
-        "Plane002",
-        "Plane003",
-        "Plane004",
-        "Plane005",
-        "Plane006",
-        "Plane007"
-      ),
+      pot: slot("Pot", C.terracotta, "plant2_pot"),
+      soil: slot("Soil", C.soil, "plant2_soil"),
+      leaves: slot("Leaves", C.leaf, "plant2_leaves"),
     },
   },
   {
@@ -246,18 +249,11 @@ export const catalog: FurnitureDef[] = [
     placement: "floor",
     model: model("sofa"),
     slots: {
-      frame: slot("Frame", C.sage, "sofa_base"),
-      cushions: slot(
-        "Cushions",
-        C.sage,
-        "sofa_cusion",
-        "sofa_cusion_1",
-        "sofa_cusion_2",
-        "sofa_cusion_btm"
-      ),
+      frame: slot("Frame", C.sage, "sofa_frame"),
+      cushions: slot("Cushions", C.sage, "sofa_cushions"),
       legs: slot("Legs", C.walnut, "sofa_legs"),
     },
-    shadowMesh: "sofa_base",
+    shadowMesh: "sofa_frame",
   },
   {
     id: "table_1",
@@ -266,7 +262,7 @@ export const catalog: FurnitureDef[] = [
     placement: "floor",
     support: true,
     model: model("table_1"),
-    slots: { table: slot("Desk", C.oak, "table") },
+    slots: { table: slot("Desk", C.oak, "table_1_top") },
   },
   {
     id: "table_2",
@@ -276,9 +272,9 @@ export const catalog: FurnitureDef[] = [
     support: true,
     model: model("table_2"),
     slots: {
-      table: slot("Desk", C.oak, "table"),
-      drawers: slot("Drawers", C.white, "drawer_1", "drawer_2"),
-      handles: slot("Handles", C.brass, "commode_btn1", "commode_btn2"),
+      table: slot("Desk", C.oak, "table_2_top"),
+      drawers: slot("Drawers", C.white, "table_2_drawers"),
+      handles: slot("Handles", C.brass, "table_2_handles"),
     },
   },
   {
@@ -287,8 +283,8 @@ export const catalog: FurnitureDef[] = [
     category: "decor",
     placement: "wall",
     model: model("window"),
-    glassFrame: "frame_main",
-    slots: { frame: slot("Frame", C.white, "frame_main", "frame_external", "frame_inner") },
+    glassFrame: "window_frame_main",
+    slots: { frame: slot("Frame", C.white, "window_frame_main", "window_frame_trim") },
   },
   {
     id: "zzplant",
@@ -297,9 +293,17 @@ export const catalog: FurnitureDef[] = [
     placement: "surface",
     model: model("zzplant"),
     slots: {
-      pot: slot("Pot", C.white, "plant_pot"),
-      soil: slot("Soil", C.soil, "soil"),
-      leaves: slot("Leaves", C.darkLeaf, "Cylinder003", "Cylinder004", "Cylinder005"),
+      pot: slot("Pot", C.white, "zzplant_pot"),
+      soil: slot("Soil", C.soil, "zzplant_soil"),
+      // Four instances of one shared mesh
+      leaves: slot(
+        "Leaves",
+        C.darkLeaf,
+        "zzplant_leaf1",
+        "zzplant_leaf2",
+        "zzplant_leaf3",
+        "zzplant_leaf4"
+      ),
     },
   },
 ];
@@ -336,3 +340,6 @@ export const slotLabel = (def: FurnitureDef, slotId: string) =>
 
 export const slotDefaultColor = (def: FurnitureDef, slotId: string) =>
   def.slots?.[slotId]?.color ?? DEFAULT_COLOR;
+
+export const slotMaterial = (def: FurnitureDef, slotId: string): PartMaterial =>
+  def.slots?.[slotId]?.material ?? "baked";

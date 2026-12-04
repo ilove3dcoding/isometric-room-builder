@@ -2,7 +2,13 @@ import * as THREE from "three";
 import { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useCursor, useGLTF } from "@react-three/drei";
-import { FurnitureDef, slotDefaultColor, slotIdsFor, slotOfMesh } from "../catalog/catalog";
+import {
+  FurnitureDef,
+  slotDefaultColor,
+  slotIdsFor,
+  slotMaterial,
+  slotOfMesh,
+} from "../catalog/catalog";
 import { resolveArtwork, useArtworkManifest } from "../catalog/artworks";
 import { cancelNewItem, PlacedItem, placeNewItem } from "../store/roomSlice";
 import { useAppDispatch } from "../store";
@@ -18,6 +24,7 @@ import { Appearance, partKeyOf, useBakedParts } from "./materials/useBakedParts"
 import { bakeExposureOf, useBakedTexture } from "./useBakedTexture";
 import { CLICK_TOLERANCE, FURNITURE_TEXTURE } from "./constants";
 import ItemShadow from "./ItemShadow";
+import { glassGeometryOf } from "./materials/glassGeometry";
 import { getShadowBlobs } from "./shadows/contactShadow";
 import {
   boxInPivotSpace,
@@ -76,8 +83,12 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     [artworkFrame, artworkFit]
   );
   useEffect(() => () => fittedGeometry?.dispose(), [fittedGeometry]);
-  const geometryOf = (mesh: THREE.Mesh) =>
-    fittedGeometry && mesh === artworkFrame ? fittedGeometry : mesh.geometry;
+  const geometryOf = (mesh: THREE.Mesh) => {
+    if (fittedGeometry && mesh === artworkFrame) return fittedGeometry;
+    // Glass needs normals, which the exported models do not carry
+    if (slotMaterial(def, slotOfMesh(def, mesh.name)) === "glass") return glassGeometryOf(mesh.geometry);
+    return mesh.geometry;
+  };
 
   const glassFrame = useMemo(
     () => meshes.find((m) => m.name === def.glassFrame),
@@ -111,8 +122,10 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     const mesh = meshes.find((m) => m.name === def.shadowMesh);
     const b = mesh && boxInPivotSpace(meshesBox([mesh]), layout.inner);
     const rect = b ? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z } : null;
-    return getShadowBlobs(meshes, layout, rect);
-  }, [meshes, def.placement, def.shadowMesh, layout]);
+    // A glass top lets the light through: only the legs and frame shade the floor
+    const hasGlass = Object.values(def.slots ?? {}).some((part) => part.material === "glass");
+    return getShadowBlobs(meshes, layout, rect, hasGlass ? 0.45 : 1);
+  }, [meshes, def, layout]);
 
   const appearance = useMemo(() => {
     const result: Record<string, Appearance> = {};
@@ -126,11 +139,13 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     return result;
   }, [slotIds, item.parts, def]);
 
+  const materialOf = useCallback((slotId: string) => slotMaterial(def, slotId), [def]);
   const { materials, hovered, onPointerOver, onPointerOut } = useBakedParts(
     texture,
     bakeExposureOf(FURNITURE_TEXTURE),
     slotIds,
-    appearance
+    appearance,
+    materialOf
   );
   useCursor(hovered);
 

@@ -1,11 +1,8 @@
 import * as THREE from "three";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
-import {
-  BakedMaterial,
-  createBakedMaterial,
-  HOVER_BRIGHTNESS_FACTOR,
-} from "./bakedMaterial";
+import { createPartMaterial, HOVER_BRIGHTNESS_FACTOR, PartMaterialInstance } from "./bakedMaterial";
+import type { PartMaterial } from "../../catalog/catalog";
 
 export interface Appearance {
   color: string;
@@ -17,7 +14,8 @@ export const partKeyOf = (object: THREE.Object3D): string =>
   (object.userData.slot as string | undefined) ?? object.name;
 
 /**
- * One BakedMaterial per part (slot) + hover highlight without React re-renders.
+ * One material per part (slot) + hover highlight without React re-renders.
+ * `materialOf` picks the kind (baked / unlit / glass); it must be stable for a given part list.
  * Materials are disposed on unmount / when the part list changes.
  * `appearance` should be memoized by the caller.
  */
@@ -25,14 +23,15 @@ export const useBakedParts = (
   texture: THREE.Texture,
   exposure: number,
   partNames: readonly string[],
-  appearance: Record<string, Appearance>
+  appearance: Record<string, Appearance>,
+  materialOf: (part: string) => PartMaterial = () => "baked"
 ) => {
-  const partsKey = partNames.join("|");
+  const partsKey = partNames.map((name) => `${name}:${materialOf(name)}`).join("|");
 
   const materials = useMemo(() => {
-    const map = new Map<string, BakedMaterial>();
+    const map = new Map<string, PartMaterialInstance>();
     partNames.forEach((name) => {
-      if (!map.has(name)) map.set(name, createBakedMaterial(texture, exposure));
+      if (!map.has(name)) map.set(name, createPartMaterial(materialOf(name), texture, exposure));
     });
     return map;
     // partsKey stands in for partNames (array identity is irrelevant)
