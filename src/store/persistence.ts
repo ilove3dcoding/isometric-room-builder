@@ -65,6 +65,8 @@ const sanitizeItem = (value: unknown): PlacedItem | null => {
   };
 };
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 const sanitizeRoom = (value: unknown): RoomState | undefined => {
   if (!isRecord(value) || !Array.isArray(value.items)) return undefined;
   const defaults = createInitialRoomState();
@@ -82,6 +84,11 @@ const sanitizeRoom = (value: unknown): RoomState | undefined => {
         { ...defaults.surfaces[surface], ...sanitizeAppearance(surfaces[surface]) },
       ])
     ) as RoomState["surfaces"],
+    // Saves from before the background setting get the default
+    background:
+      typeof value.background === "string" && HEX_COLOR.test(value.background)
+        ? value.background
+        : defaults.background,
   };
 };
 

@@ -47,7 +47,7 @@
     margin-bottom: 4px;
     overflow: hidden;
     border-radius: 10px;
-    background: #ffcfa7;
+    background: var(--app-background, #ffcfa7);
     color: #00000080;
     font-size: 12px;
 

@@ -10,11 +10,13 @@ import Loader from "./ui/Loader";
 import Tour from "./ui/Tour";
 import { useSelectionGuard } from "./ui/useSelectionGuard";
 import { useShortcuts } from "./ui/useShortcuts";
+import { useBackground } from "./ui/useBackground";
 import { clearSelection } from "./store/interaction";
 
 export default function App() {
   useShortcuts();
   useSelectionGuard();
+  useBackground();
 
   return (
     <>

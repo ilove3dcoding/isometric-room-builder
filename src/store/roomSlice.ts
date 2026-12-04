@@ -1,6 +1,6 @@
 import { createSlice, nanoid, PayloadAction } from "@reduxjs/toolkit";
 import { getFurnitureDef } from "../catalog/catalog";
-import { INTERIOR } from "../catalog/palette";
+import { DEFAULT_BACKGROUND, INTERIOR } from "../catalog/palette";
 
 export type Vec3 = [number, number, number];
 
@@ -44,6 +44,8 @@ export const SURFACE_DEFAULTS: Record<RoomSurface, PartAppearance> = {
 export interface RoomState {
   items: PlacedItem[];
   surfaces: Record<RoomSurface, PartAppearance>;
+  /** Page background behind the room (CSS color) */
+  background: string;
 }
 
 /** A new room is empty: the gallery opens on the first visit so furniture is one click away */
@@ -53,6 +55,7 @@ export const createInitialRoomState = (): RoomState => ({
     walls: { ...SURFACE_DEFAULTS.walls },
     floor: { ...SURFACE_DEFAULTS.floor },
   },
+  background: DEFAULT_BACKGROUND,
 });
 
 const sameVec = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
@@ -144,6 +147,9 @@ export const roomSlice = createSlice({
         return { payload, meta: { coalesce } };
       },
     },
+    setBackground(state, action: PayloadAction<string>) {
+      state.background = action.payload;
+    },
   },
 });
 
@@ -157,6 +163,7 @@ export const {
   setPartAppearance,
   setItemOption,
   setSurfaceAppearance,
+  setBackground,
 } = roomSlice.actions;
 
 export const setItemTransform = (update: TransformUpdate) => setTransforms([update]);

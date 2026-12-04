@@ -27,6 +27,7 @@ export const useAppSelector = useSelector.withTypes<RootState>();
 export const selectRoom = (state: RootState) => state.room.present;
 export const selectItems = (state: RootState) => state.room.present.items;
 export const selectSurfaces = (state: RootState) => state.room.present.surfaces;
+export const selectBackground = (state: RootState) => state.room.present.background;
 export const selectItemByUid = (uid: string | null) => (state: RootState) =>
   uid ? state.room.present.items.find((item) => item.uid === uid) : undefined;
 export const selectCanUndo = (state: RootState) => state.room.past.length > 0;

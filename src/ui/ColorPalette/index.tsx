@@ -5,11 +5,13 @@ import "./index.scss";
 interface ColorPaletteProps {
   value?: string;
   onColorSelect: (color: string) => void;
+  /** Defaults to the interior palette */
+  swatches?: readonly string[];
 }
 
-const ColorPalette: FC<ColorPaletteProps> = ({ value, onColorSelect }) => (
+const ColorPalette: FC<ColorPaletteProps> = ({ value, onColorSelect, swatches = SWATCHES }) => (
   <div className="color-palette">
-    {SWATCHES.map((color) => (
+    {swatches.map((color) => (
       <button
         type="button"
         key={color}

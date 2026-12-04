@@ -6,14 +6,17 @@ import {
   slotDefaultColor,
   slotLabel,
 } from "../../catalog/catalog";
+import { BACKGROUNDS } from "../../catalog/palette";
 import {
   removeItem,
   RoomSurface,
+  setBackground,
   setPartAppearance,
   setTransforms,
   setSurfaceAppearance,
 } from "../../store/roomSlice";
 import {
+  selectBackground,
   selectItemByUid,
   selectItems,
   selectSurfaces,
@@ -35,6 +38,8 @@ import ArtworkPicker from "../ArtworkPicker";
 import BrightnessRange from "../BrightnessRange";
 import "./index.scss";
 
+/** Extra tab of the room inspector: the page background, not a mesh */
+const BACKGROUND_PART = "background";
 
 const Inspector: FC = () => {
   const snap = useSnapshot(interaction);
@@ -42,6 +47,7 @@ const Inspector: FC = () => {
   const item = useAppSelector(selectItemByUid(snap.selectedUid));
   const surfaces = useAppSelector(selectSurfaces);
   const items = useAppSelector(selectItems);
+  const background = useAppSelector(selectBackground);
 
   const uid = snap.selectedUid;
   if (!uid) return null;
@@ -50,8 +56,10 @@ const Inspector: FC = () => {
   const def = item ? getFurnitureDef(item.defId) : undefined;
   if (!isRoom && (!item || !def)) return null;
 
-  const parts = snap.partsByUid[uid] ?? [];
+  const meshParts = snap.partsByUid[uid] ?? [];
+  const parts = isRoom ? [...meshParts, BACKGROUND_PART] : meshParts;
   const part = snap.selectedPart ?? parts[0] ?? null;
+  const isBackground = isRoom && part === BACKGROUND_PART;
 
   const current = (() => {
     if (!part) return { color: DEFAULT_COLOR, brightness: DEFAULT_BRIGHTNESS };
@@ -120,11 +128,21 @@ const Inspector: FC = () => {
         </div>
       )}
 
-      <ColorPalette value={current.color} onColorSelect={(color) => setAppearance({ color })} />
-      <BrightnessRange
-        value={current.brightness}
-        onChange={(brightness) => setAppearance({ brightness })}
-      />
+      {isBackground ? (
+        <ColorPalette
+          value={background}
+          swatches={BACKGROUNDS}
+          onColorSelect={(color) => dispatch(setBackground(color))}
+        />
+      ) : (
+        <>
+          <ColorPalette value={current.color} onColorSelect={(color) => setAppearance({ color })} />
+          <BrightnessRange
+            value={current.brightness}
+            onChange={(brightness) => setAppearance({ brightness })}
+          />
+        </>
+      )}
 
       {def?.artworkFrame && item && (
         <Suspense fallback={null}>

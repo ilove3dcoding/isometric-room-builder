@@ -35,5 +35,33 @@ export const INTERIOR = {
   darkLeaf: "#3f6b3a",
 } as const;
 
+/**
+ * Page background behind the room: 2 rows of 10, soft tones first, then deep ones.
+ * The first one is the default (also in style.css and the theme-color meta tag).
+ */
+export const BACKGROUNDS: readonly string[] = [
+  "#ffcfa7", // peach
+  "#fbe3c4", // apricot cream
+  "#fbecc0", // butter
+  "#f6efe4", // linen
+  "#ececee", // mist
+  "#f7d9de", // blush
+  "#e4dcf3", // lavender
+  "#d6e6f2", // sky
+  "#d7eadf", // mint
+  "#c9d6c3", // sage
+  "#e8b8a0", // clay
+  "#c98a6b", // terracotta
+  "#b7c9d6", // dusty blue
+  "#9fb5a6", // eucalyptus
+  "#8c7a99", // heather
+  "#1f4a47", // deep teal
+  "#1f2a3a", // midnight
+  "#3b2a40", // plum
+  "#3a2f28", // espresso
+  "#2b2b30", // charcoal
+];
+export const DEFAULT_BACKGROUND = BACKGROUNDS[0];
+
 /** Inspector swatches, 3 rows of 10 in declaration order: neutrals, warm, cool */
 export const SWATCHES: readonly string[] = Object.values(INTERIOR);

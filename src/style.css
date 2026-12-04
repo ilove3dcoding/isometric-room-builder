@@ -20,7 +20,8 @@ body,
     width: 100%;
     height: 100%;
     /* background: ivory; */
-    background: #ffcfa7;
+    background: var(--app-background, #ffcfa7);
+    transition: background-color 0.3s;
 }
 
 ul, ol {

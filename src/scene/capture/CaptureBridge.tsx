@@ -12,6 +12,19 @@ const MAX_SCALE = 6;
 const PADDING = 0.08;
 const WATERMARK = "Isometric Room Builder";
 
+/** Relative luminance (0..1) of an `rgb(r, g, b)` / `#rrggbb` color, for the caption contrast */
+const luminance = (color: string) => {
+  const channels = color.startsWith("#")
+    ? [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+    : (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  if (channels.length < 3 || channels.some(Number.isNaN)) return 1;
+  const [r, g, b] = channels.map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 type OffsetCamera = THREE.OrthographicCamera | THREE.PerspectiveCamera;
@@ -93,7 +106,8 @@ const CaptureBridge: FC = () => {
       const context = output.getContext("2d");
       if (!context) throw new Error("2D canvas is not available");
 
-      context.fillStyle = getComputedStyle(document.body).backgroundColor || "#ffcfa7";
+      const background = getComputedStyle(document.body).backgroundColor || "#ffcfa7";
+      context.fillStyle = background;
       context.fillRect(0, 0, output.width, output.height);
 
       const previousRatio = gl.getPixelRatio();
@@ -114,7 +128,7 @@ const CaptureBridge: FC = () => {
       context.font = `600 ${fontSize}px system-ui, sans-serif`;
       context.textAlign = "right";
       context.textBaseline = "bottom";
-      context.fillStyle = "rgb(0 0 0 / 0.35)";
+      context.fillStyle = luminance(background) > 0.18 ? "rgb(0 0 0 / 0.35)" : "rgb(255 255 255 / 0.45)";
       context.fillText(WATERMARK, output.width - fontSize, output.height - fontSize * 0.8);
 
       return toPng(output);
