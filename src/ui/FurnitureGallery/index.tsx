@@ -6,7 +6,7 @@ import {
   thumbnailOf,
 } from "../../catalog/catalog";
 import { addItem } from "../../store/roomSlice";
-import { useAppDispatch } from "../../store";
+import { selectItems, useAppDispatch, useAppSelector } from "../../store";
 import { select } from "../../store/interaction";
 import "./index.scss";
 
@@ -37,7 +37,9 @@ const SofaIcon: FC = () => (
 );
 
 const FurnitureGallery: FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
+  const items = useAppSelector(selectItems);
+  // An empty room (first visit, or after a reset and reload) starts with the gallery open
+  const [isOpen, setIsOpen] = useState(() => items.length === 0);
   const [activeTab, setActiveTab] = useState<Tab>("all");
   const dispatch = useAppDispatch();
   const panelId = useId();

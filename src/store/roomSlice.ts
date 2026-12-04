@@ -46,17 +46,9 @@ export interface RoomState {
   surfaces: Record<RoomSurface, PartAppearance>;
 }
 
+/** A new room is empty: the gallery opens on the first visit so furniture is one click away */
 export const createInitialRoomState = (): RoomState => ({
-  items: [
-    {
-      uid: "initial-sofa",
-      defId: "sofa",
-      position: [0, 0, 0],
-      rotationY: 0,
-      parts: {},
-      autoPlace: true,
-    },
-  ],
+  items: [],
   surfaces: {
     walls: { ...SURFACE_DEFAULTS.walls },
     floor: { ...SURFACE_DEFAULTS.floor },

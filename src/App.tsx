@@ -6,6 +6,8 @@ import FurnitureGallery from "./ui/FurnitureGallery";
 import Inspector from "./ui/Inspector";
 import Notice from "./ui/Notice";
 import Toolbar from "./ui/Toolbar";
+import Loader from "./ui/Loader";
+import Tour from "./ui/Tour";
 import { useSelectionGuard } from "./ui/useSelectionGuard";
 import { useShortcuts } from "./ui/useShortcuts";
 import { clearSelection } from "./store/interaction";
@@ -20,6 +22,8 @@ export default function App() {
       <Toolbar />
       <Inspector />
       <Notice />
+      <Tour />
+      <Loader />
       <Canvas
         flat // to disable toneMapping
         onPointerMissed={(e) => e.type === "click" && clearSelection()}

@@ -1,0 +1,58 @@
+.loader {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: rgb(255 214 176 / 0.65);
+    backdrop-filter: blur(6px);
+    transition: opacity 400ms ease;
+
+    &.loader-done {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+.loader-ring {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, #fff8f1 80%, transparent 81%),
+        conic-gradient(#d4507a var(--progress), #f3dcc8 0);
+    box-shadow: 0 6px 24px #0000001f;
+    transition: background 200ms ease;
+
+    span {
+        font: 600 15px system-ui, sans-serif;
+        color: #5a4636;
+    }
+}
+
+.loader-mini {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 20;
+    width: 22px;
+    height: 22px;
+    border: 3px solid #f3dcc8;
+    border-top-color: #d4507a;
+    border-radius: 50%;
+    animation: loader-spin 0.8s linear infinite;
+}
+
+@keyframes loader-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loader-mini {
+        animation-duration: 2.4s;
+    }
+}
