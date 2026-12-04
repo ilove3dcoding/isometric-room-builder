@@ -9,6 +9,7 @@ import { DEFAULT_BRIGHTNESS } from "./materials/bakedMaterial";
 import { Appearance, useBakedParts } from "./materials/useBakedParts";
 import { bakeExposureOf, useBakedTexture } from "./useBakedTexture";
 import { CLICK_TOLERANCE, ROOM_MODEL, ROOM_TEXTURE } from "./constants";
+import { ROOM_OBJECT_NAME } from "./capture/roomSnapshot";
 
 const FALLBACK_COLOR = "#ffffff";
 
@@ -52,6 +53,7 @@ const Room: FC = () => {
 
   return (
     <group
+      name={ROOM_OBJECT_NAME}
       onClick={handleClick}
       onPointerOver={onPointerOver}
       onPointerOut={onPointerOut}

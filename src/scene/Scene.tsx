@@ -8,6 +8,7 @@ import Room from "./Room";
 import FurnitureItem from "./FurnitureItem";
 import SceneControls from "./SceneControls";
 import GroundShadowPass from "./shadows/GroundShadowPass";
+import CaptureBridge from "./capture/CaptureBridge";
 
 // Start loading the furniture atlas and every model right away (≈0.9 MB together), behind the
 // start-up loader: the first item added from the gallery then appears without a delay
@@ -35,6 +36,7 @@ const Scene: FC = () => {
         );
       })}
       <SceneControls />
+      <CaptureBridge />
     </>
   );
 };

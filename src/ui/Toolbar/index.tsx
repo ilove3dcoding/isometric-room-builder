@@ -4,6 +4,7 @@ import { redo, undo } from "../../store/history";
 import { resetRoom } from "../../store/roomSlice";
 import { clearSelection, showNotice } from "../../store/interaction";
 import { startTour } from "../Tour/tourState";
+import ShareMenu from "../ShareMenu";
 import "./index.scss";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -21,7 +22,7 @@ const Toolbar: FC = () => {
   };
 
   return (
-    <div className="toolbar" role="toolbar" aria-label="History">
+    <div className="toolbar" role="toolbar" aria-label="Room actions">
       <button
         type="button"
         onClick={() => dispatch(undo())}
@@ -43,6 +44,7 @@ const Toolbar: FC = () => {
       <button type="button" className="danger" onClick={handleReset} title="Reset room">
         Reset<span className="toolbar-label"> room</span>
       </button>
+      <ShareMenu />
       <button type="button" onClick={startTour} title="Show the tour" aria-label="Show the tour">
         ?
       </button>
