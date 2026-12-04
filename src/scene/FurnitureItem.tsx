@@ -18,6 +18,7 @@ import { Appearance, partKeyOf, useBakedParts } from "./materials/useBakedParts"
 import { bakeExposureOf, useBakedTexture } from "./useBakedTexture";
 import { CLICK_TOLERANCE, FURNITURE_TEXTURE } from "./constants";
 import ItemShadow from "./ItemShadow";
+import { getShadowBlobs } from "./shadows/contactShadow";
 import {
   boxInPivotSpace,
   computeModelLayout,
@@ -104,12 +105,14 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
     [def.placement, layout]
   );
 
-  const shadowRect = useMemo(() => {
+  // Floor and surface items: soft patch under the item + contact spots under the feet
+  const shadowBlobs = useMemo(() => {
+    if (def.placement === "wall" || def.placement === "flat") return null;
     const mesh = meshes.find((m) => m.name === def.shadowMesh);
-    if (!mesh) return null;
-    const b = boxInPivotSpace(meshesBox([mesh]), layout.inner);
-    return { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z };
-  }, [meshes, def.shadowMesh, layout]);
+    const b = mesh && boxInPivotSpace(meshesBox([mesh]), layout.inner);
+    const rect = b ? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z } : null;
+    return getShadowBlobs(meshes, layout, rect);
+  }, [meshes, def.placement, def.shadowMesh, layout]);
 
   const appearance = useMemo(() => {
     const result: Record<string, Appearance> = {};
@@ -229,7 +232,7 @@ const FurnitureItem: FC<FurnitureItemProps> = ({ item, def }) => {
           />
         )}
       </group>
-      {shadowRect && <ItemShadow rect={shadowRect} />}
+      {shadowBlobs && <ItemShadow blobs={shadowBlobs} ground={def.placement === "floor"} />}
     </group>
   );
 };

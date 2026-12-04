@@ -1,22 +1,22 @@
-uniform vec2 uShadowScale;
+// Soft fake shadow: a rounded rectangle or an ellipse, blurred by a fixed world-space radius.
 uniform vec3 uShadowColor;
-varying vec2 vUv;
+varying vec2 vLocal;
+varying vec2 vHalf;
+varying vec3 vParams;
 
 void main() {
-    vec2 scaledUv = (vUv - 0.5) * uShadowScale + 0.5;
-    
-    // Calculate distance from the center of the UV coordinates for x and y separately
-    float distX = abs(scaledUv.x - 0.5) * 1.0;
-    float distY = abs(scaledUv.y - 0.5) * 1.0;
-    
-    // Smooth transition to transparency at the edges
-    float edgeX = smoothstep(0.35, 0.63, distX);
-    float edgeY = smoothstep(0.35, 0.63, distY);
-    
-    // Combine both edges to get the final alpha value
-    float alpha = 0.6 - max(edgeX, edgeY);
-    
-    // Apply shadow color and alpha
-    vec4 shadowColor = vec4(uShadowColor, alpha * 0.8);
-    gl_FragColor = shadowColor;
+    float soft = max(vParams.y, 1e-3);
+    float dist;
+    if (vParams.z > 0.5) {
+        // Ellipse: approximate signed distance, scaled by the smaller radius
+        vec2 h = max(vHalf, vec2(1e-3));
+        dist = (length(vLocal / h) - 1.0) * min(h.x, h.y);
+    } else {
+        // Rounded rectangle: corners rounded by the blur radius
+        vec2 q = abs(vLocal) - vHalf + soft;
+        dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - soft;
+    }
+    // Darkest inside, fading out over `soft` on both sides of the edge
+    float alpha = vParams.x * (1.0 - smoothstep(-soft, soft, dist));
+    gl_FragColor = vec4(uShadowColor, alpha);
 }

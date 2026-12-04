@@ -5,6 +5,7 @@ import IsoCamera from "./IsoCamera";
 import Room from "./Room";
 import FurnitureItem from "./FurnitureItem";
 import SceneControls from "./SceneControls";
+import GroundShadowPass from "./shadows/GroundShadowPass";
 
 const Scene: FC = () => {
   const items = useAppSelector(selectItems);
@@ -12,6 +13,7 @@ const Scene: FC = () => {
   return (
     <>
       <IsoCamera />
+      <GroundShadowPass />
       <Suspense fallback={null}>
         <Room />
       </Suspense>

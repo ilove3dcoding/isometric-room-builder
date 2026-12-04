@@ -32,7 +32,7 @@ export interface FurnitureDef {
   thumbnail?: string;
   /** Recolorable parts with their default colors, in inspector order */
   slots?: Record<string, PartSlot>;
-  /** Mesh whose XZ bounding box defines the fake contact shadow */
+  /** Mesh whose XZ bounding box defines the soft shadow patch (default: the whole footprint) */
   shadowMesh?: string;
   /** Surface items can be placed on top of it (top = bounding box max Y) */
   support?: boolean;
